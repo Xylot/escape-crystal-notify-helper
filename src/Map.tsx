@@ -17,6 +17,9 @@ function shadeTerrain(tile:HTMLElement,state:Props){
 export function RegionMap(props:Props){
  const host=useRef<HTMLDivElement>(null),map=useRef<L.Map|null>(null),grid=useRef<L.GridLayer|null>(null),imagery=useRef<L.GridLayer|null>(null),pins=useRef<L.LayerGroup|null>(null);
  const latest=useRef(props);latest.current=props;
+ // Callers may build tileSource afresh on every render (areaTileSource does), so
+ // compare it by value: a new object with the same map must not reset the view.
+ const sourceKey=props.tileSource?`${props.tileSource.version}:${props.tileSource.mapId}:${props.tileSource.plane}`:'';
  const framing=useRef({enabled:true,epoch:0,tiles:new Map<number,boolean>()});
  const [fine,setFine]=useState(false),[zoom,setZoom]=useState(2),[workerMode,setWorkerMode]=useState(false);
  const fineRef=useRef(false);fineRef.current=fine;const readout=useRef<HTMLElement>(null);
@@ -57,7 +60,7 @@ export function RegionMap(props:Props){
   const resize=new ResizeObserver(()=>{m.invalidateSize({pan:true});fitSparseTerrain();});resize.observe(host.current);
   return()=>{active=false;framing.current.epoch++;cancelAnimationFrame(frame);cancelAnimationFrame(fitFrame);element.removeEventListener('pointerdown',manualNavigation,true);element.removeEventListener('wheel',manualNavigation,true);element.removeEventListener('keydown',manualNavigation,true);resize.disconnect();worker?.terminate();jobs.clear();m.remove();map.current=null;};
  },[]);
- useEffect(()=>{framing.current={enabled:true,epoch:framing.current.epoch+1,tiles:new Map()};map.current?.setView([props.center[1],props.center[0]],2,{animate:false});imagery.current?.redraw();},[props.center,props.tileSource,props.plane]);
+ useEffect(()=>{framing.current={enabled:true,epoch:framing.current.epoch+1,tiles:new Map()};map.current?.setView([props.center[1],props.center[0]],2,{animate:false});imagery.current?.redraw();},[props.center,sourceKey,props.plane]);
  useEffect(()=>{grid.current?.redraw();imagery.current?.getContainer()?.querySelectorAll<HTMLElement>('[data-region]').forEach(tile=>shadeTerrain(tile,props));},[props.selected,props.existing,props.chunks,props.chunkMode,props.marked,props.markTone,fine]);
  useEffect(()=>{
   const group=pins.current;if(!group)return;group.clearLayers();
@@ -66,7 +69,7 @@ export function RegionMap(props:Props){
    const point:L.LatLngExpression=[pin.pinY??pin.y+(pin.mtype==='pin'?.5:0),pin.pinX??pin.x+(pin.mtype==='pin'?.5:0)];
    if(pin.mtype==='pin'){const icon=L.divIcon({className:'wiki-pointer',iconSize:[26,42],iconAnchor:[13,42],html:'<svg width="26" height="42" viewBox="0 0 26 42"><path d="M13 0C5.8 0 0 5.8 0 13c0 9 13 29 13 29s13-20 13-29C26 5.8 20.2 0 13 0Z" fill="#ff4141"/><circle cx="13" cy="13" r="5.5" fill="white"/></svg>'});L.marker(point,{icon,interactive:false}).addTo(group);}else L.circleMarker(point,{radius:6,color:'#d9a54b',fillOpacity:1,interactive:false}).addTo(group);
   }
- },[props.locations,props.plane,props.tileSource]);
+ },[props.locations,props.plane,sourceKey]);
  return <div className="map-wrap" data-renderer={workerMode?'worker':'canvas'}><div ref={host} className="map" aria-label="OSRS region selection map"/><div className="map-note">{props.hint??(props.chunkMode?'Click an 8×8 chunk':'Click a region')} · Drag to pan · Scroll to zoom</div><div className="map-bottom"><code ref={readout}>Explore the map</code><button onClick={()=>setFine(v=>!v)} aria-pressed={fine}>{fine?'Hide':'Show'} grid</button><span>{zoom.toFixed(2)}×</span></div></div>;
 }
 
