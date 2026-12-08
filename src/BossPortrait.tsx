@@ -4,7 +4,7 @@ import { BossSigil } from './Icons';
 import { loadParser } from './parser';
 import { createImageCache, resolveBossImage } from './core/boss-images.mjs';
 import type { Boss } from './types';
-import {isDungeon} from './core/plugin/types.mjs';
+import {usesLocationMap} from './core/plugin/types.mjs';
 import {resolveDungeonImage} from './core/dungeons.mjs';
 
 export type BossImage = { url: string; width: number; height: number; source: string; filePage: string; fetchedAt: number;kind?:string;map?:{width:number;height:number;tiles:{url:string;x:number;y:number}[]} };
@@ -26,7 +26,7 @@ function useBossImage(title: string, dungeon = false) {
 }
 
 export default function BossPortrait({ boss, compact = false }: { boss: Boss; compact?: boolean }) {
-  const image = useBossImage(boss.wikiTitle,isDungeon(boss));
+  const image = useBossImage(boss.wikiTitle,usesLocationMap(boss));
   const [failed, setFailed] = useState('');
   return <span className={`boss-portrait${compact ? ' compact' : ''}`} aria-hidden="true">
     {image && failed !== image.url ? <PortraitImage image={image} onError={()=>setFailed(image.url)}/> : <BossSigil category={boss.categories?.[0]}/>}
@@ -35,7 +35,7 @@ export default function BossPortrait({ boss, compact = false }: { boss: Boss; co
 
 export function BossImageSource({ title,dungeon=false }: { title: string;dungeon?:boolean }) {
   const image = useBossImage(title,dungeon);
-  return image ? <p className="image-attribution">{dungeon?'Dungeon map':'Boss portrait'} from <a href={image.source} target="_blank" rel="noreferrer">OSRS Wiki</a> · <a href={image.filePage} target="_blank" rel="noreferrer">{image.map?'Wiki map revision · Jagex ↗':'Image details & attribution ↗'}</a></p> : null;
+  return image ? <p className="image-attribution">{dungeon?'Wiki map':'Boss portrait'} from <a href={image.source} target="_blank" rel="noreferrer">OSRS Wiki</a> · <a href={image.filePage} target="_blank" rel="noreferrer">{image.map?'Wiki map revision · Jagex ↗':'Image details & attribution ↗'}</a></p> : null;
 }
 
 

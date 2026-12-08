@@ -8,6 +8,8 @@ export const AREA_TYPES = [
   {type: 'RAID', factory: 'raid', prefix: 'RAIDS_', label: 'Raid', collection: 'Raids', encounter: true, authorEntrance: true},
   {type: 'DUNGEON', factory: 'dungeon', prefix: 'DUNGEON_', label: 'Dungeon', collection: 'Dungeons', encounter: false, authorEntrance: false},
   {type: 'MINIGAME', factory: 'minigame', prefix: 'MG_', label: 'Minigame', collection: 'Minigames', encounter: false, authorEntrance: false},
+  // Any other location, such as a town, island or wilderness spot; listed from the wiki's Category:Locations.
+  {type: 'AREA', factory: 'area', prefix: 'AREA_', label: 'Area', collection: 'Areas', encounter: false, authorEntrance: false},
 ];
 
 export const TYPE_NAMES = AREA_TYPES.map(t => t.type);
@@ -24,6 +26,9 @@ export const isEncounter = value => !!areaType(typeOf(value))?.encounter;
 export const authorsEntrance = value => !!areaType(typeOf(value))?.authorEntrance;
 export const isDungeon = value => typeOf(value) === 'DUNGEON';
 export const isMinigame = value => typeOf(value) === 'MINIGAME';
+export const isArea = value => typeOf(value) === 'AREA';
+/** Pictured by its wiki location map rather than a portrait. */
+export const usesLocationMap = value => isDungeon(value) || isArea(value);
 /** Types authored as coverage only: Coverage → Review. */
 export const coverageOnly = value => !authorsEntrance(value);
 

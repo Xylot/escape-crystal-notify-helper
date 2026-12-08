@@ -13,7 +13,7 @@ export function newestMapVersion(...versions) {
 
 /** The newest version in a snapshot: its own field or any location's tiles. */
 export function snapshotMapVersion(snapshot) {
-  const locations = [...(snapshot?.candidates ?? []), ...(snapshot?.dungeons ?? [])].flatMap(boss => boss.maps ?? []);
+  const locations = [...(snapshot?.candidates ?? []), ...(snapshot?.dungeons ?? []), ...(snapshot?.locations ?? [])].flatMap(boss => boss.maps ?? []);
   return newestMapVersion(snapshot?.wikiMapVersion, locations.map(location => location.tiles?.version));
 }
 

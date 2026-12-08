@@ -1,6 +1,6 @@
 # Escape Crystal Content Editor
 
-A GitHub Pages workspace for adding and editing the areas Escape Crystal Notify warns about: bosses, raids, dungeons and minigames. It reads the plugin's area table (`SupportedAreas.java` in `Xylot/escape-crystal-notify`), lets contributors change it through plain questions and maps, and exports a proposal, a patch, or a pull request.
+A GitHub Pages workspace for adding and editing the areas Escape Crystal Notify warns about: bosses, raids, dungeons, minigames and other areas. It reads the plugin's area table (`SupportedAreas.java` in `Xylot/escape-crystal-notify`), lets contributors change it through plain questions and maps, and exports a proposal, a patch, or a pull request.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ npm run preview
 
 Each enum entry in `SupportedAreas` is `ID(area[, entrance[, safeguard]])`:
 
-- **Area:** `boss`, `raid`, `dungeon` or `minigame`, then regions, chunk rules (`warnsInChunks`, `excludeChunks`), floors, instance, death rule, crystal limit, side panel icon, Teleport Disabled and quest removal.
+- **Area:** `boss`, `raid`, `dungeon`, `minigame` or `area`, then regions, chunk rules (`warnsInChunks`, `excludeChunks`), floors, instance, death rule, crystal limit, side panel icon, Teleport Disabled and quest removal.
 - **Entrance:** `object`, `npc` or `objectOrNpc` with its IDs, the way-in regions and chunks, where the entrance is found, its warning style, and the inside direction.
 - **Safeguard:** kept exactly as written. The editor shows it and refuses changes that would break it.
 
@@ -51,7 +51,7 @@ A way in never shares a region with its area. The crystal limit (2–300 seconds
 - Entrance asks how players reach the area (with a diagram of each layout), whether the fight is instanced, where the way in is, and what players use to get in. Suggestions come from wiki entrance locations and placed objects nearby.
 - Review shows every setting in plain words, overlaps with other areas, the Java, and export.
 
-**Dungeons and minigames** have only **Coverage → Review & export**: no entrance, icon or crystal limit.
+**Dungeons, minigames and areas** have only **Coverage → Review & export**: no entrance, icon or crystal limit.
 
 **Existing areas** open in a section editor. Choose a section, change it, then **Apply changes** or **Cancel**. Applied changes are compared with the plugin's entry, support Undo/Redo, and export only the fields that changed, so unrelated upstream edits still apply. **Start from empty** answers the guided questions again for the same entry.
 
@@ -67,9 +67,9 @@ Every export path shares `src/core/export-options.mjs`: numeric entrance IDs are
 
 ## Data and freshness
 
-The snapshot (`public/data/snapshot.json`, format v2) holds the plugin's area table at one commit, the wiki Boss catalog, and the wiki List of dungeons. Plugin and wiki freshness are tracked separately; on reload the browser uses the newest of each. A snapshot saved before the area table never supplies plugin code.
+The snapshot (`public/data/snapshot.json`, format v2) holds the plugin's area table at one commit, the wiki Boss catalog, the wiki List of dungeons, and the articles in Category:Locations (as `AREA` rows, leaving out any already listed as a boss, dungeon or plugin area of another type). Plugin and wiki freshness are tracked separately; on reload the browser uses the newest of each. A snapshot saved before the area table never supplies plugin code.
 
-Raid headings in the Boss page's Raids section become whole raid encounters; individual raid bosses are hidden unless the plugin has an area of their own. The library's default view lists repeatable encounters; one-off quest and event bosses, dungeons and minigames live in their collections. Search, collections and support always reach every row, and every plugin area appears in the library, matched by its enum constant before its name.
+Raid headings in the Boss page's Raids section become whole raid encounters; individual raid bosses are hidden unless the plugin has an area of their own. The library's default view lists repeatable encounters; one-off quest and event bosses, dungeons, minigames and areas live in their collections. Search, collections and support always reach every row, and every plugin area appears in the library, matched by its enum constant before its name.
 
 ## GitHub Pages and CI
 

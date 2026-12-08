@@ -19,6 +19,7 @@ export const AREA_ROWS = [
   {method: 'raid', field: 'factory', value: 'factory', editable: true, rank: 0},
   {method: 'dungeon', field: 'factory', value: 'factory', editable: true, rank: 0},
   {method: 'minigame', field: 'factory', value: 'factory', editable: true, rank: 0},
+  {method: 'area', field: 'factory', value: 'factory', editable: true, rank: 0},
   {method: 'icon', field: 'icon', value: 'constant', editable: true, tier: 'basic', rank: 10, label: 'Side panel icon'},
   {method: 'crystalLimit', field: 'crystalLimit', value: 'int', editable: true, tier: 'basic', rank: 20, label: 'Crystal limit'},
   {method: 'teleportDisabled', field: 'teleportDisabled', value: 'flag', editable: true, tier: 'advanced', rank: 30, label: 'Teleport Disabled',

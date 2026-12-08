@@ -152,7 +152,7 @@ export function exportProblem(snapshot, drafts, options = {}) {
   const source = snapshot.sources?.[AREAS_PATH] ?? null;
   if (!source) return 'Sync the plugin before exporting.';
   for (const draft of drafts) {
-    if (authorsEntrance(draft) === false && draft.entrance && !baseOf(draft)?.entrance) return `${draft.name}: dungeons and minigames don’t have entrances in the helper.`;
+    if (authorsEntrance(draft) === false && draft.entrance && !baseOf(draft)?.entrance) return `${draft.name}: dungeons, minigames and areas don’t have entrances in the helper.`;
   }
   try {
     applyProposal(source, buildProposal({baseCommit: snapshot.baseCommit ?? ZERO_COMMIT, changes: drafts.map(draftChange)}), options);
