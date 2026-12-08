@@ -7,6 +7,7 @@ import {regionId,regionOrigin} from './core/coordinates.mjs';
 import {areaTileSource} from './core/tile-source.mjs';
 import {outlineCoverage} from './core/map-outline.mjs';
 import {isDungeon,isMinigame} from './core/plugin/types.mjs';
+import {entranceDestinations,fetchTransports} from './core/transports.mjs';
 import type {Boss,Draft,Location} from './types';
 
 export type Brush='regions'|'warn'|'exclude';
@@ -24,10 +25,29 @@ export const BRUSHES:{value:Brush;label:string;hint:string}[]=[
 /** Toggle a chunk with a brush, keeping the two chunk lists apart and inside the regions. */
 type Props={boss:Boss;draft:Draft;update:Edit;onError:(message:string)=>void;onLoad:()=>void;loading?:boolean;context?:Location;onContext?:(location:Location)=>void};
 
+/** Where the area's entrance objects lead, from Shortest Path's transport list. */
+function useEntranceDestinations(boss:Boss,draft:Draft){
+  const entrance=draft.entrance,objectsOnly=!entrance||entrance.kind!=='NPC';
+  const ids=objectsOnly?entrance?.ids??[]:[];
+  const objects=useMemo(()=>boss.maps.flatMap(m=>m.entranceObjects??[]),[boss.maps]);
+  const key=JSON.stringify([ids,entrance?.regions,entrance?.onlyInRegions,entrance?.warnChunks,entrance?.foundInChunks,draft.objectChunks,objects]);
+  const [found,setFound]=useState<Location[]>([]);
+  useEffect(()=>{
+    if(!ids.length&&!objects.length){setFound([]);return;}
+    let live=true;
+    fetchTransports().then(rows=>{if(live)setFound(entranceDestinations(rows,{ids,objects,
+      regions:[...(entrance?.regions??[]),...(entrance?.onlyInRegions??[])],
+      chunks:[...(entrance?.warnChunks??[]),...(entrance?.foundInChunks??[]),...Object.values(draft.objectChunks??{}).flat()]}) as Location[]);}).catch(()=>{if(live)setFound([]);});
+    return ()=>{live=false;};
+  },[key]);
+  return found;
+}
+
 /** The map for the area's own coverage: regions, then chunks that warn or never warn. */
 export default function CoverageMap({boss,draft,update,onError,onLoad,loading,context,onContext}:Props) {
   const locations=useMemo(()=>encounterLocations(boss).arena as Location[],[boss]);
-  const all=useMemo(()=>[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))],[locations,boss.maps]);
+  const destinations=useEntranceDestinations(boss,draft);
+  const all=useMemo(()=>{const wiki=[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))];return [...wiki,...destinations.filter(d=>!wiki.some(l=>sameChoice(l,d)))];},[locations,boss.maps,destinations]);
   const [choice,setChoice]=useState(''),[manual,setManual]=useState<Location|null>(null),[plane,setPlane]=useState<number|null>(null),[jump,setJump]=useState('');
   const [brush,setBrush]=useState<Brush>(()=>draft.excludeChunks.length?'exclude':draft.warnChunks?.length?'warn':'regions');
   const [jumpCenter,setJumpCenter]=useState<[number,number]|null>(null),[recenter,setRecenter]=useState(0);
@@ -55,7 +75,7 @@ export default function CoverageMap({boss,draft,update,onError,onLoad,loading,co
       <option value="manual" disabled>Typed coordinates</option>
       {selected&&!all.includes(selected)&&!manual&&<option value="-1" disabled>{selected.title} · Region {selected.region}</option>}
       {!selected&&<option value="-1">Choose a location</option>}
-      {all.map((location,index)=><option key={index} value={String(index)}>{location.title}{location.music?' · music area':''}{location.outline?` · outline${location.plane!==null?` · floor ${location.plane}`:''}`:` · Region ${location.region}`}{location.role==='entrance'?' · entrance':''}</option>)}
+      {all.map((location,index)=><option key={index} value={String(index)}>{location.title}{location.music?' · music area':''}{location.transport?' · entrance destination':''}{location.outline?` · outline${location.plane!==null?` · floor ${location.plane}`:''}`:` · Region ${location.region}`}{location.role==='entrance'?' · entrance':''}</option>)}
     </select></label>{selected&&selected!==regionFallback&&<button type="button" className="add-location" onClick={()=>selectArea(selected)}>{selected.outline?'Add outline':`Add region ${selected.region}`}</button>}<label className="plane-control">Floor <select aria-label="Map floor" value={shownPlane} onChange={event=>setPlane(Number(event.target.value))}>{[0,1,2,3].map(p=><option key={p}>{p}</option>)}</select></label></div>
     <div className="pane-tools brush-tools">
       <div className="brush-switch" role="radiogroup" aria-label="What a click does">{BRUSHES.map(item=><button key={item.value} type="button" role="radio" aria-checked={brush===item.value} className={`brush-${item.value} ${brush===item.value?'chosen':''}`} onClick={()=>setBrush(item.value)}><span className="brush-swatch" aria-hidden="true"/>{item.label}</button>)}</div>
