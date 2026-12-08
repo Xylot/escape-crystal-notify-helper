@@ -1,6 +1,6 @@
 import {resolveBossImage} from './boss-images.mjs';
 import {bossKey} from './catalog.mjs';
-import {enumName} from './java.mjs';
+import {areaId} from './plugin/types.mjs';
 import {api,fetchPage,wikiUrl} from './wiki.mjs';
 
 export const DUNGEON_ALIASES={
@@ -23,8 +23,8 @@ export function extractDungeonCatalog(Parser,page){
     const title=String(link.name).split('#')[0].replaceAll('_',' ').trim();
     if(!title||title.includes(':'))return;
     const key=bossKey(title);if(found.has(key))return;
-    found.set(key,{id:enumName(title,'DUNGEONS'),name:title,wikiTitle:title,regionType:'DUNGEONS',categories:['Dungeons'],area:section,
-      catalogSource:wikiUrl(page.title),catalogRevision:page.revision,regions:[],raw:null,deathType:'UNSAFE',optionalArgs:[],maps:[],links:[],warnings:[],locationTitles:[]});
+    found.set(key,{id:areaId(title,'DUNGEON'),type:'DUNGEON',name:title,wikiTitle:title,categories:['Dungeons'],wikiArea:section,
+      catalogSource:wikiUrl(page.title),catalogRevision:page.revision,regions:[],entry:null,maps:[],links:[],warnings:[],locationTitles:[]});
   };
   for(const token of root.childNodes){
     if(token.type==='heading'){finish();section=String(token).replace(/^=+|=+$/g,'').trim();continue;}

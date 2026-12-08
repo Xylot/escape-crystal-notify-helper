@@ -1,8 +1,10 @@
 import {stateBody} from './pr-description.mjs';
-import {isDungeon} from '../src/core/encounter-kind.mjs';
-import { applyProposalFiles, validateProposal, proposalPatch, PLUGIN_REPO, JAVA_PATH } from '../src/core/proposal.mjs';
-import { cleanChanges, panelSize, stableJSON } from '../src/core/pr-evidence.mjs';
-import {proposalStates, comparisonEvidence, stateDifferences} from '../src/core/pr-states.mjs';
+import {applyProposal, SCHEMA_HASH} from '../src/core/plugin/proposal.mjs';
+import {PLUGIN_REPO, AREAS_PATH, FORMAT, PROPOSAL_VERSION} from '../src/core/plugin/layout.mjs';
+import {proposalPatch} from '../src/core/patch.mjs';
+import {exportOptions} from '../src/core/export-options.mjs';
+import { cleanChanges, evidencePlan, panelSize, stableJSON } from '../src/core/pr-evidence.mjs';
+import {proposalStates} from '../src/core/pr-states.mjs';
 import { digest, HttpError, validatePNG, validatePixels } from './security.mjs';
 import { cleanPresentation, defaultPRText } from '../src/core/pr-presentation.mjs';
 import { moidImage } from '../src/core/moid-images.mjs';
@@ -13,22 +15,21 @@ export function target(env){
   return {repo,branch:env.BASE_BRANCH||'master'};
 }
 const md = value => String(value).replace(/[\\`*_{}[\]<>()!#|]/g,'\\$&').replace(/[\r\n]+/g,' ');
-const validationBody=record=>`## Validation\n\nStructured proposal validation and edited-entry conflict checks passed against \`${record.base.sha}\`. Screenshots show editor selections, not in-game verification. Plugin compilation and repository checks are left to the normal PR checks.\n\n<!-- escape-crystal-submission:${record.id} -->`;
+const validationBody=record=>`## Validation\n\nProposal fields, upstream conflicts and the area table rules were checked against \`${record.base.sha}\`. Screenshots show editor selections, not in-game verification. Plugin compilation and repository checks are left to the normal PR checks.\n\n<!-- escape-crystal-submission:${record.id} -->`;
+const stateName=pair=>(pair.after??pair.before).name;
 export function prBody(record,introduction,images){
   let text=`${introduction.trim()}\n\n`;
   for(const change of record.changes){
-    const pair=record.states?.[change.id];
-    text+=`## ${md(change.name)}\n\n`;
-    // Existing prepared/submitted records keep their original evidence contract.
-    if(!pair){text+=stateBody(record,change,images)+'\n\n';continue;}
-    for(const phase of pair.before?['after','before']:['after']){
+    const pair=record.states[change.id];
+    text+=`## ${md(stateName(pair))}\n\n`;
+    for(const phase of pair.before&&pair.after?['after','before']:[pair.after?'after':'before']){
       const state=pair[phase],label=phase==='before'?'Before':'After';
       const presentation=record.presentation?.[change.id];
-      const scoped={...record,changes:[state],presentation:{[state.id]:{...presentation,images:phase==='before'?presentation?.beforeImages??[]:presentation?.images??[]}},
-        evidence:{...record.evidence,panels:record.evidence.panels.filter(p=>p.bossId===state.id&&(!pair.before||p.state===phase))}};
+      const scoped={...record,presentation:{[state.id]:{...presentation,images:phase==='before'?presentation?.beforeImages??[]:presentation?.images??[]}},
+        evidence:{...record.evidence,panels:record.evidence.panels.filter(p=>p.bossId===state.id&&(!p.state||p.state===phase))}};
       const body=stateBody(scoped,state,images);
-      if(pair.before)text+=`<details${phase==='after'?' open':''}>\n<summary>${label}</summary>\n\n${body}\n\n</details>\n\n`;
-      else text+=body+'\n\n';
+      if(pair.before&&pair.after)text+=`<details${phase==='after'?' open':''}>\n<summary>${label}</summary>\n\n${body}\n\n</details>\n\n`;
+      else text+=(pair.after?'':'**Removed.**\n\n')+body+'\n\n';
     }
   }
   return text+validationBody(record);
@@ -36,7 +37,7 @@ export function prBody(record,introduction,images){
 const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function publicRecord(r){
   const images=Object.fromEntries(r.evidence.panels.map(p=>[p.id,r.evidenceCommit?`https://raw.githubusercontent.com/${r.fork}/${r.evidenceCommit}/${p.id}.png`:`evidence://${p.id}`]));
-  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,evidence:r.evidence,presentation:r.presentation,title:r.title,introduction:r.introduction,body:prBody(r,r.introduction,images),status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
+  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,warnings:r.warnings??[],evidence:r.evidence,presentation:r.presentation,title:r.title,introduction:r.introduction,body:r.states&&r.changes.every(c=>c.action)?prBody(r,r.introduction,images):r.body??'',status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
 }
 
 function prReference(pr){
@@ -61,14 +62,17 @@ async function submittedRecords(owner,revision,gh,store){
   return records;
 }
 
+function proposalFor(baseCommit,changes){return {version:PROPOSAL_VERSION,format:FORMAT,schemaHash:SCHEMA_HASH,repository:PLUGIN_REPO,baseCommit,changes};}
+
 export async function prepare(input,owner,gh,store,env){
   const {repo,branch}=target(env);
-  let changes=cleanChanges(input.changes),update;
-  validateProposal({version:4,repository:PLUGIN_REPO,baseCommit:'0'.repeat(40),changes});
-  const encounter=c=>c.metadataBase?.canonicalId??c.id.replace(/_ENTRANCE$/,'');
-  const selected=new Set(changes.map(encounter)),candidates=new Map();
+  if(input.proposalVersion!==PROPOSAL_VERSION||input.schemaHash!==SCHEMA_HASH)throw new HttpError(409,'This helper page is out of date. Reload it, then prepare the pull request again. Your drafts are kept.');
+  let changes,update;
+  try{changes=cleanChanges(input.changes);}catch(e){throw new HttpError(400,e.message);}
+  const selected=new Set(changes.map(c=>c.id)),candidates=new Map();
   for(const old of await store.history(owner)){
-    if(old.repo!==repo||old.branch!==branch||!old.changes.some(c=>selected.has(encounter(c))))continue;
+    // Records from before proposal v5 describe the old plugin table and are never merged.
+    if(old.repo!==repo||old.branch!==branch||old.changes.some(c=>!c.action)||!old.changes.some(c=>selected.has(c.id)))continue;
     await refreshPR(old,gh,store);
     if(old.pr.state!=='open'||old.pr.merged)continue;
     const headBranch=old.update?.headBranch??`codex/encounters-${old.id}`;
@@ -77,30 +81,35 @@ export async function prepare(input,owner,gh,store,env){
     const candidate={old,headBranch,head,matched:head===old.codeCommit};
     if(!candidates.has(old.pr.number)||candidate.matched)candidates.set(old.pr.number,candidate);
   }
-  if(candidates.size>1)throw new HttpError(409,'These encounters belong to multiple open PRs. Update each PR separately.');
+  if(candidates.size>1)throw new HttpError(409,'These areas belong to more than one open PR. Update each PR separately.');
   const candidate=[...candidates.values()][0];
   if(candidate){
     const {old,headBranch,head,matched}=candidate;
-    if(!matched)throw new HttpError(409,'The existing PR branch has changes outside this tool. Review those changes on GitHub before updating.');
-    changes=cleanChanges([...old.changes.filter(c=>!selected.has(encounter(c))),...changes]);
+    if(!matched)throw new HttpError(409,'The existing PR branch has changes made outside the helper. Review them on GitHub before updating.');
+    changes=cleanChanges([...old.changes.filter(c=>!selected.has(c.id)),...changes]);
     const previousContexts=Object.fromEntries(Object.entries(old.evidence.contexts).map(([id,phases])=>[id,phases.after??phases]));
     input={...input,contexts:{...previousContexts,...input.contexts},sources:{...old.evidence.sources,...input.sources},presentation:{...old.presentation,...input.presentation}};
     update={pr:old.pr,fork:old.fork,headBranch,head,lockId:old.update?.lockId??old.id};
   }
-  const states=proposalStates(changes);
-  const evidence=comparisonEvidence(changes,states,input.contexts,input.sources);
+  const base=await gh.upstream(repo,branch),sources=base.sources;
+  let applied;
+  try{applied=applyProposal(sources[AREAS_PATH],proposalFor(base.sha,changes),exportOptions(sources[AREAS_PATH]));}
+  catch(e){throw new HttpError(409,e.message);}
+  const afterFiles=applied.files;
+  if(Object.entries(afterFiles).every(([path,text])=>text===sources[path]))throw new HttpError(409,'These settings already match the plugin. There are no changes to submit.');
+  const states=proposalStates(changes,afterFiles[AREAS_PATH]);
+  const evidence=evidencePlan(changes,states,input.contexts,input.sources);
   const presentation=cleanPresentation(changes,input.presentation);
-  // Bump when generation changes so persisted previews cannot retain old output.
-  const revision=await digest(stableJSON({generator:6,changes,evidence,presentation,repo,branch}));
+  // Bump when generation changes so persisted previews cannot keep old output.
+  const revision=await digest(stableJSON({generator:7,changes,evidence,presentation,repo,branch}));
   const submitted=await submittedRecords(owner,revision,gh,store);
   const blocking=submitted.find(r=>!canReplace(r.pr)&&(!update||r.codeCommit===update.head));if(blocking)return publicRecord(blocking);
-  const base=await gh.upstream(repo,branch),sources=base.sources??{[JAVA_PATH]:base.source},afterFiles=applyProposalFiles(sources,{version:4,repository:PLUGIN_REPO,baseCommit:base.sha,changes}),after=afterFiles[JAVA_PATH];
-  if(Object.entries(afterFiles).every(([path,text])=>text===sources[path]))throw new HttpError(409,'These settings already match the plugin. There are no changes to submit.');
   // Closed attempts keep their evidence and history. A deterministic new fingerprint
   // gives concurrent preparations one fresh submission, with separate branch names.
   const fingerprint=await digest(revision+base.sha+(update?.head??'')+submitted.map(r=>r.id).sort().join(',')),existing=await store.byFingerprint(owner,fingerprint);
   if(existing)return publicRecord(await refreshPR(existing,gh,store));
-  const record={id:crypto.randomUUID(),owner,revision,fingerprint,repo,branch,base,after,afterFiles,changes,states,evidence,presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
+  const names=Object.fromEntries(Object.entries(states).map(([id,pair])=>[id,stateName(pair)]));
+  const record={id:crypto.randomUUID(),owner,revision,fingerprint,repo,branch,base,afterFiles,changes,states,warnings:applied.warnings.map(w=>w.message),evidence,presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation,names),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
   return publicRecord(await store.create(record));
 }
 
@@ -127,9 +136,9 @@ export async function submit(id,input,owner,login,gh,store){
     const blocking=(await submittedRecords(owner,r.revision,gh,store)).find(other=>other.id!==r.id&&!canReplace(other.pr)&&other.pr.number!==r.update?.pr.number);
     if(blocking)throw new HttpError(409,`Pull request #${blocking.pr.number} is ${blocking.pr.merged?'merged':'open'} for this draft revision. Refresh the preview to view it.`);
     if(!r.update){
-      const ids=new Set(r.changes.map(c=>c.metadataBase?.canonicalId??c.id.replace(/_ENTRANCE$/,'')));
+      const ids=new Set(r.changes.map(c=>c.id));
       for(const other of await store.history(owner)){
-        if(other.repo!==r.repo||other.branch!==r.branch||!other.changes.some(c=>ids.has(c.metadataBase?.canonicalId??c.id.replace(/_ENTRANCE$/,''))))continue;
+        if(other.repo!==r.repo||other.branch!==r.branch||!other.changes.some(c=>ids.has(c.id)))continue;
         await refreshPR(other,gh,store);
         if(other.pr.state==='open'&&!other.pr.merged)throw new HttpError(409,`Pull request #${other.pr.number} is now open for this encounter. Prepare again to update it.`);
       }
@@ -159,7 +168,8 @@ export async function submit(id,input,owner,login,gh,store){
     }
     await gh.ensureRef(r.fork,`codex/evidence-${r.id}`,r.evidenceCommit);
     await save('committing-code');
-    if(!r.codeCommit){const entries=[];for(const [path,text] of Object.entries(r.afterFiles??{[JAVA_PATH]:r.after})){if(text===(r.base.sources??{[JAVA_PATH]:r.base.source})[path])continue;const blob=await gh.blob(r.fork,text);entries.push({path,mode:'100644',type:'blob',sha:blob.sha});}const tree=await gh.tree(r.fork,entries,r.base.tree);r.codeCommit=(await gh.commit(r.fork,tree.sha,r.update?[...new Set([r.update.head,r.base.sha])]:[r.base.sha],r.title)).sha;await store.save(r);}
+    if(!r.afterFiles||!r.base.sources)throw new HttpError(409,'This preview was made by an older helper. Prepare the pull request again.');
+    if(!r.codeCommit){const entries=[];for(const [path,text] of Object.entries(r.afterFiles)){if(text===r.base.sources[path])continue;const blob=await gh.blob(r.fork,text);entries.push({path,mode:'100644',type:'blob',sha:blob.sha});}const tree=await gh.tree(r.fork,entries,r.base.tree);r.codeCommit=(await gh.commit(r.fork,tree.sha,r.update?[...new Set([r.update.head,r.base.sha])]:[r.base.sha],r.title)).sha;await store.save(r);}
     if(r.update){
       const live=await gh.pullRequest(r.repo,r.update.pr.number);
       if(live.state!=='open'||live.merged||live.merged_at)throw new HttpError(409,'This PR is no longer open. Prepare a new preview.');

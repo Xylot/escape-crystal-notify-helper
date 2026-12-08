@@ -4,6 +4,8 @@ import { target, prepare, submit, submissionStatus } from './pr-service.mjs';
 import { HttpError, digest, random, encrypt, decrypt, readJSON } from './security.mjs';
 import { regionTileUrl, wikiRegionTileUrl } from '../src/core/coordinates.mjs';
 import { mapContext } from '../src/core/pr-evidence.mjs';
+import {PROPOSAL_VERSION, FORMAT} from '../src/core/plugin/layout.mjs';
+import {SCHEMA_HASH} from '../src/core/plugin/proposal.mjs';
 
 const json = (value,status=200) => new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 const origins = env => (env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -13,7 +15,7 @@ const scriptJSON = value => JSON.stringify(value).replaceAll('<','\\u003c');
 export async function handle(request,env){
   const url=new URL(request.url),store=new Store(env.DB),origin=request.headers.get('Origin');
   if(request.method==='OPTIONS')return new Response(null,{status:204});
-  if(url.pathname==='/config'&&request.method==='GET')return json({proposalVersion:4,enabled:env.PR_ENABLED==='true'&&!!env.GITHUB_CLIENT_ID&&!!env.GITHUB_CLIENT_SECRET&&!!env.TOKEN_ENCRYPTION_KEY,...target(env)});
+  if(url.pathname==='/config'&&request.method==='GET')return json({proposalVersion:PROPOSAL_VERSION,format:FORMAT,schemaHash:SCHEMA_HASH,enabled:env.PR_ENABLED==='true'&&!!env.GITHUB_CLIENT_ID&&!!env.GITHUB_CLIENT_SECRET&&!!env.TOKEN_ENCRYPTION_KEY,...target(env)});
   if(env.PR_ENABLED!=='true')throw new HttpError(503,'PR creation is not enabled on this backend yet.');
   if(url.pathname==='/auth/start'&&request.method==='GET'){
     const destination=returnURL(url.searchParams.get('returnTo'),env),challenge=url.searchParams.get('challenge');

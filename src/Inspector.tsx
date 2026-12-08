@@ -1,13 +1,49 @@
 import {useState} from 'react';
 import {parseIds} from './core/coordinates.mjs';
-import ChunkEditor from './ChunkEditor';
+import {floorMode} from './core/questions.mjs';
+import {DeathChoice} from './DetailsQuestions';
 import type {Boss,Draft} from './types';
-export function CoveragePanel({draft,update,deaths,preview,onDiscard,canDiscard,guided=false,editing=false}:{draft:Draft;update:(d:Partial<Draft>)=>void;deaths:string[];preview:string;onDiscard:()=>void;canDiscard:boolean;guided?:boolean;editing?:boolean}){
- const [manual,setManual]=useState(''),[error,setError]=useState('');
- return <div className="inspector-panel"><div className="inspector-heading"><h2>Coverage settings</h2><p>Regions and chunk restrictions for this encounter.</p></div><section className="inspector-card"><div className="inspector-card-title"><h3>Selected regions</h3><span>{draft.regions.length}</span></div><div className="region-chips">{draft.regions.map(id=><button key={id} onClick={()=>update({regions:draft.regions.filter(n=>n!==id)})} aria-label={`Remove region ${id}`}>{id} ×</button>)}{!draft.regions.length&&<p className="muted">Click a region on the map to select it.</p>}</div><details className="inspector-disclosure" open={guided||undefined}><summary>Add region by ID</summary><form className="id-entry" onSubmit={e=>{e.preventDefault();try{update({regions:[...new Set([...draft.regions,...parseIds(manual)])].sort((a,b)=>a-b)});setManual('');setError('');}catch(e){setError((e as Error).message);}}}><input aria-label="Region IDs" placeholder="12682, 12938" value={manual} onChange={e=>setManual(e.target.value)}/><button>Add</button></form>{error&&<p role="alert" className="warning">{error}</p>}</details></section>
- {!guided&&<section className="inspector-card"><label className="field">Death classification<select value={draft.deathType} onChange={e=>update({deathType:e.target.value})}><option value="">Select behavior…</option>{deaths.map(t=><option key={t} value={t}>{t==='UNSAFE'?'Unsafe death':t==='UNSAFE_HCGIM'?'Unsafe for Hardcore Group Ironman':t==='SAFE'?'Safe death':t}</option>)}</select></label><p className="inspector-hint">Confirm instance coverage and escape-crystal behavior in game.</p></section>}
- <details className="inspector-disclosure" open={editing||undefined}><summary>{editing?'Chunk restrictions':'Advanced coverage'}</summary>{!editing&&<label className="field">Display name<input value={draft.name} onChange={e=>update({name:e.target.value})}/></label>}<ChunkEditor draft={draft} update={update}/></details>{!guided&&<details className="inspector-disclosure"><summary>Generated Java</summary><pre>{preview}</pre></details>}{!editing&&<button className="discard-action" disabled={!canDiscard} onClick={onDiscard}>Discard this draft</button>}</div>;
+
+type Edit=(change:Partial<Draft>)=>void;
+const sorted=(values:number[])=>[...new Set(values)].sort((a,b)=>a-b);
+
+/** Floor rules: every floor, one floor everywhere, or a floor per region. */
+export function FloorRules({draft,update}:{draft:Draft;update:Edit}) {
+  const mode=floorMode(draft);
+  const setMode=(next:string)=>{
+    if(next==='any')update({planeAll:null,planeByRegion:{}});
+    if(next==='one')update({planeAll:draft.planeAll??0,planeByRegion:{}});
+    if(next==='region')update({planeAll:null,planeByRegion:Object.fromEntries(draft.regions.map(r=>[String(r),draft.planeAll??0]))});
+  };
+  return <fieldset className="floor-rules"><legend>Floors</legend>
+    <div className="floor-modes" role="radiogroup" aria-label="Which floors count">{[['any','Every floor'],['one','One floor'],['region','By region']].map(([value,label])=><button type="button" role="radio" aria-checked={mode===value} key={value} className={mode===value?'chosen':''} disabled={value==='region'&&!draft.regions.length} onClick={()=>setMode(value)}>{label}</button>)}</div>
+    {mode==='one'&&<label className="field inline-field">Floor<select value={draft.planeAll??0} onChange={event=>update({planeAll:Number(event.target.value)})}>{[0,1,2,3].map(p=><option key={p}>{p}</option>)}</select></label>}
+    {mode==='region'&&<div className="floor-table">{draft.regions.map(region=><label key={region} className="inline-field"><span>Region {region}</span><select value={draft.planeByRegion[String(region)]??''} onChange={event=>{const next={...draft.planeByRegion};if(event.target.value==='')delete next[String(region)];else next[String(region)]=Number(event.target.value);update({planeByRegion:next});}}><option value="">Any floor</option>{[0,1,2,3].map(p=><option key={p} value={p}>Floor {p}</option>)}</select></label>)}</div>}
+    <p className="inspector-hint">{mode==='any'?'Counts on every floor of these regions.':mode==='one'?'Only counts on this floor, such as an arena above a safe area.':'Each region can count on its own floor.'}</p>
+  </fieldset>;
 }
+
+export function CoveragePanel({draft,update,showDeath=false,showName=false}:{draft:Draft;update:Edit;showDeath?:boolean;showName?:boolean}){
+  const [manual,setManual]=useState(''),[error,setError]=useState('');
+  const warn=draft.warnChunks?.length??0,exclude=draft.excludeChunks.length;
+  return <div className="inspector-panel">
+    <div className="inspector-heading"><h2>Coverage</h2><p>Where being counts as being in this area.</p></div>
+    {showName&&<section className="inspector-card"><label className="field">Name<input value={draft.name} maxLength={160} onChange={event=>update({name:event.target.value})}/></label></section>}
+    <section className="inspector-card"><div className="inspector-card-title"><h3>Regions</h3><span>{draft.regions.length}</span></div>
+      <div className="region-chips">{draft.regions.map(id=><button type="button" key={id} onClick={()=>update({regions:draft.regions.filter(n=>n!==id)})} aria-label={`Remove region ${id}`}>{id} ×</button>)}{!draft.regions.length&&<p className="muted">Click a region on the map to add it.</p>}</div>
+      <details className="inspector-disclosure"><summary>Add regions by ID</summary><form className="id-entry" onSubmit={event=>{event.preventDefault();try{update({regions:sorted([...draft.regions,...parseIds(manual)])});setManual('');setError('');}catch(e){setError((e as Error).message);}}}><input aria-label="Region IDs" placeholder="12682, 12938" value={manual} onChange={event=>setManual(event.target.value)}/><button>Add</button></form>{error&&<p role="alert" className="warning">{error}</p>}</details>
+    </section>
+    <section className="inspector-card chunk-summary"><div className="inspector-card-title"><h3>Chunks</h3></div>
+      <p><span className="legend-swatch is-warn"/>{warn?`Warns only in ${warn} ${warn===1?'chunk':'chunks'}`:'Whole regions warn'}</p>
+      <p><span className="legend-swatch is-exclude"/>{exclude?`Never warns in ${exclude} ${exclude===1?'chunk':'chunks'}`:'No chunks left out'}</p>
+      <p className="inspector-hint">Use the map’s brush to change chunks.</p>
+    </section>
+    <section className="inspector-card"><FloorRules draft={draft} update={update}/></section>
+    <section className="inspector-card"><label className="switch-row"><input type="checkbox" checked={draft.onlyInInstance} onChange={event=>update({onlyInInstance:event.target.checked})}/><span><strong>Only inside an instance</strong><small>For fights in a private instance: the same regions outside it stay quiet.</small></span></label></section>
+    {showDeath&&<section className="inspector-card compact-death"><h3>Who loses hardcore status here?</h3><DeathChoice value={draft.deathType} onChoose={value=>update({deathType:value as Draft['deathType']})}/></section>}
+  </div>;
+}
+
 export function SourcesPanel({boss}:{boss:Boss}){
- return <div className="inspector-panel"><div className="inspector-heading"><h2>Source evidence</h2><p>Check where each suggested location came from.</p></div>{!boss.maps.length&&<div className="inspector-card"><p>No location evidence yet. Load wiki locations above the maps.</p></div>}{boss.maps.map((p,i)=><details className="source-record" key={i}><summary><span className="source-kind">{p.role==='entrance'?'Entrance':'Arena candidate'}</span><strong>{p.title}</strong><span>Region {p.region} · {p.x}, {p.y}</span></summary><div className="source-record-body"><p>{p.caption||'No caption provided.'}</p><dl><dt>Plane</dt><dd>{p.plane??'Unknown'}</dd><dt>Map layer</dt><dd>{p.mapId??'Unspecified'}</dd><dt>Revision</dt><dd>{p.revision??'Not recorded'}</dd></dl><a href={p.source} target="_blank" rel="noreferrer">Open wiki source ↗</a></div></details>)}{!!boss.warnings.length&&<details className="inspector-disclosure"><summary>Import notes ({boss.warnings.length})</summary>{boss.warnings.map((w,i)=><p className="warning" key={i}>{w}</p>)}</details>}{!!boss.links.length&&<details className="inspector-disclosure"><summary>Related wiki pages</summary>{boss.links.slice(0,12).map(t=><a className="related" key={t} href={`https://oldschool.runescape.wiki/w/${encodeURIComponent(t.replaceAll(' ','_'))}`} target="_blank" rel="noreferrer">{t} ↗</a>)}</details>}</div>;
+ return <div className="inspector-panel"><div className="inspector-heading"><h2>Wiki locations</h2><p>Where each suggested location came from.</p></div>{!boss.maps.length&&<div className="inspector-card"><p>No locations yet. Load wiki locations above the map.</p></div>}{boss.maps.map((p,i)=><details className="source-record" key={i}><summary><span className="source-kind">{p.role==='entrance'?'Entrance':'Area'}</span><strong>{p.title}</strong><span>Region {p.region} · {p.x}, {p.y}</span></summary><div className="source-record-body"><p>{p.caption||'No caption.'}</p><dl><dt>Floor</dt><dd>{p.plane??'Unknown'}</dd><dt>Map layer</dt><dd>{p.mapId??'Not given'}</dd><dt>Revision</dt><dd>{p.revision??'Not recorded'}</dd></dl><a href={p.source} target="_blank" rel="noreferrer">Open wiki source ↗</a></div></details>)}{!!boss.warnings.length&&<details className="inspector-disclosure"><summary>Import notes ({boss.warnings.length})</summary>{boss.warnings.map((w,i)=><p className="warning" key={i}>{w}</p>)}</details>}{!!boss.links.length&&<details className="inspector-disclosure"><summary>Related wiki pages</summary>{boss.links.slice(0,12).map(t=><a className="related" key={t} href={`https://oldschool.runescape.wiki/w/${encodeURIComponent(t.replaceAll(' ','_'))}`} target="_blank" rel="noreferrer">{t} ↗</a>)}</details>}</div>;
 }

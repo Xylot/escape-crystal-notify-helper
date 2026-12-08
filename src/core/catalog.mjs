@@ -1,4 +1,4 @@
-import { enumName } from './java.mjs';
+import {areaId} from './plugin/types.mjs';
 import { fetchPage, wikiUrl } from './wiki.mjs';
 
 export const bossKey = title => title.split('#')[0].replaceAll('_',' ').normalize('NFKC').toLowerCase().replace(/^the\s+/,'').replace(/[^a-z0-9]/g,'');
@@ -9,12 +9,12 @@ const linksIn = token => [...new Set(token.querySelectorAll('link').map(linkTitl
 export function extractBossCatalog(Parser, page) {
   const root=Parser.parse(page.text), found=new Map(), sections=[];
   let category='', list=[], raidsLevel=0, raidTitle='';
-  const add=(title, locations=[], group=category, type='BOSSES')=>{
+  const add=(title, locations=[], group=category, type='BOSS')=>{
     const key=bossKey(title);if(!key)return;
     const prior=found.get(key);
-    if(prior){prior.categories=[...new Set([...prior.categories,group])];prior.locationTitles=[...new Set([...prior.locationTitles,...locations])];if(raidTitle&&type!=='RAIDS')prior.raidTitle=raidTitle;return;}
-    found.set(key,{id:enumName(title,type),...(type==='RAIDS'?{regionType:type}:raidTitle?{raidTitle}:{}),name:title,wikiTitle:title,categories:[group],locationTitles:locations,
-      catalogSource:wikiUrl('Boss'),catalogRevision:page.revision,regions:[],raw:null,deathType:'',optionalArgs:[],maps:[],links:[],warnings:[]});
+    if(prior){prior.categories=[...new Set([...prior.categories,group])];prior.locationTitles=[...new Set([...prior.locationTitles,...locations])];if(raidTitle&&type!=='RAID')prior.raidTitle=raidTitle;return;}
+    found.set(key,{id:areaId(title,type),type,...(type!=='RAID'&&raidTitle?{raidTitle}:{}),name:title,wikiTitle:title,categories:[group],locationTitles:locations,
+      catalogSource:wikiUrl('Boss'),catalogRevision:page.revision,regions:[],entry:null,maps:[],links:[],warnings:[]});
   };
   const finishList=()=>{
     if(!list.length)return;
@@ -38,7 +38,7 @@ export function extractBossCatalog(Parser, page) {
       else if(raidsLevel&&level===raidsLevel+1){
         raidTitle=category;
         // A raid is authorable even before any plugin region supports it.
-        add(raidTitle,[raidTitle],'Raids','RAIDS');
+        add(raidTitle,[raidTitle],'Raids','RAID');
       }
       continue;
     }
@@ -91,7 +91,7 @@ export const SUPPORT_GROUPS={
   BOSS_PERILOUS_MOONS:['Blood Moon','Blue Moon','Eclipse Moon','Moons of Peril'],
   BOSS_GROTESQUE_GUARDIANS:['Dusk','Dawn'],
   BOSS_ROYAL_TITANS:['Branda the Fire Queen','Eldric the Ice King'],
-  BOSS_GAUNTLET:['Crystalline Hunllef'],BOSS_CORRUPTED_GAUNTLET:['Corrupted Hunllef'],
+  BOSS_GAUNTLET:['Crystalline Hunllef','Corrupted Hunllef','The Gauntlet','The Corrupted Gauntlet'],
   BOSS_TZHAAR_FIGHT_CAVES:['TzTok-Jad','TzHaar Fight Cave','TzHaar Fight Caves'],
   BOSS_INFERNO:['TzKal-Zuk','JalTok-Jad'],BOSS_FORTIS_COLOSSEUM:['Sol Heredit'],
   BOSS_NIGHTMARE:['The Nightmare'],
@@ -100,8 +100,12 @@ export const SUPPORT_GROUPS={
   RAIDS_TOMBS_OF_AMASCUT:['Akkha','Ba-Ba','Kephri','Zebak','Tumeken’s Warden',"Tumeken's Warden",'Elidinis’ Warden',"Elidinis' Warden",'The Wardens'],
   MG_BARBARIAN_ASSAULT:['Penance Queen']
 };
-export function supportFor(boss,entries){
+// Plugin areas whose name differs from their wiki page.
+export const AREA_WIKI_TITLES={BOSS_DKS:'Dagannoth Kings',BOSS_KQ:'Kalphite Queen',BOSS_CORP:'Corporeal Beast',BOSS_NIGHTMARE:'The Nightmare',BOSS_SMOKE_DEVIL:'Thermonuclear smoke devil'};
+
+/** The plugin areas that cover a wiki encounter, by name or by explicit group. */
+export function supportFor(boss,areas){
   const key=bossKey(boss.wikiTitle??boss.name);
-  return entries.filter(e=>!e.id.endsWith('_ENTRANCE')&&(bossKey(e.wikiTitle??e.name)===key||bossKey(e.name)===key||(SUPPORT_GROUPS[e.id]??[]).some(name=>bossKey(name)===key)));
+  return areas.filter(a=>bossKey(a.wikiTitle??AREA_WIKI_TITLES[a.id]??a.name)===key||bossKey(a.name)===key||(SUPPORT_GROUPS[a.id]??[]).some(name=>bossKey(name)===key));
 }
-export function reconcileCatalog(catalog,entries){return catalog.map(b=>({...b,supportedBy:supportFor(b,entries).map(e=>({id:e.id,name:e.name})),supportKnown:entries.length>0}));}
+export function reconcileCatalog(catalog,areas){return catalog.map(b=>({...b,supportedBy:supportFor(b,areas).map(a=>({id:a.id,name:a.name})),supportKnown:areas.length>0}));}

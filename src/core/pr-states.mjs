@@ -1,110 +1,91 @@
-import {editingBaseline} from './editing.mjs';
-import {expandEncounter, hasEntrancePolicy, encounterCoverage} from './encounter-export.mjs';
-import {originalEntranceChunks} from './encounter.mjs';
-import {regionOrigin} from './coordinates.mjs';
-import {evidencePlan, regionGroups} from './pr-evidence.mjs';
-import {isNotifyRegion} from './java.mjs';
+import {readRaw, readTable} from './plugin/read.mjs';
+import {fieldValues} from './plugin/proposal.mjs';
+import {entranceLayout, baseOf, draftModel} from './drafts.mjs';
+import {coverageOnly} from './plugin/types.mjs';
 
-// Read the complete generated entry, including settings omitted by sparse edits.
-export function reviewState(raw) {
-  const baseline=editingBaseline(raw),entry=baseline.entry;
-  return {id:entry.id,name:entry.name,regionType:entry.regionType,deathType:entry.deathType,notifyRegion:isNotifyRegion(entry),
-    ...(baseline.draft.bossInstanced?{bossInstanced:true,entranceDangerous:false,arenaRegions:entry.regions,entranceRegions:entry.regions,entranceNotifyChunks:[]}:{}),
-    regions:entry.regions,chunks:baseline.chunks??[],entrance:baseline.entrance.value,
-    entranceRaw:baseline.entrance.raw,entranceChunks:baseline.entrance.value?.chunks??originalEntranceChunks(entry.optionalArgs),
-    extraSettings:entry.optionalArgs.filter(arg=>arg!==baseline.entrance.raw&&!/^List\.of\([\d,\s]*\)$/.test(arg)&&!['null','true','false'].includes(arg))};
+// Before and after views of each changed area, read from the plugin's own text
+// so a PR shows what the plugin will do, including rules the helper keeps but
+// doesn't edit.
+
+/** A plain, serializable view of an area model. */
+/** @returns {any} */
+export function reviewState(area) {
+  if (!area) return null;
+  const fields = fieldValues(area);
+  return {id: area.id, type: area.type, ...fields,
+    layout: entranceLayout(fields.entrance),
+    rules: [...area.rules, ...(area.entrance?.rules ?? [])].map(rule => rule.description ?? rule.text),
+    preserved: [...area.preserved, ...(area.entrance?.preserved ?? [])].map(item => item.text),
+    safeguard: area.safeguard ? area.safeguard.name : null};
 }
 
-export function proposalStates(changes) {
-  return Object.fromEntries(changes.map(change=>{
-    let before=null;
-    try {before=change.baseRaw?combinedState([change.baseRaw,...(change.entranceBaseRaw?[change.entranceBaseRaw]:[])]):null;}
-    catch {throw new Error(`Conflict: ${change.id} has an invalid original entry. Refresh the plugin source.`);}
-    const after=combinedState(expandEncounter(change).map(e=>e.raw));
-    if(change.metadataBase){if(before)Object.assign(before,change.metadataBase);Object.assign(after,{recommendedSeconds:change.recommendedSeconds,petIcon:change.petIcon});}
-    if(hasEntrancePolicy(change)&&after.entranceRaw) {
-      after.arenaRegions=[...change.regions];
-      after.entranceDangerous=change.entranceDangerous??after.entranceDangerous??after.notifyRegion;
-      after.entranceRegions=encounterCoverage(change).entranceRegions;
-      after.entranceNotifyChunks=change.entranceNotifyChunks??after.entranceNotifyChunks??[];
-    }
-    return [change.id,{before,after}];
+/** Before and after views of a draft, for the editor's review and the PR models. */
+/** @returns {{before: any, after: any}} */
+export function draftStates(draft) {
+  const base = baseOf(draft);
+  const after = {...draftModel(draft), rules: base?.rules ?? [], preserved: base?.preserved ?? [], safeguard: base?.safeguard ?? null};
+  return {before: reviewState(base), after: reviewState(after)};
+}
+
+/**
+ * {id: {before, after}} for each change. `after` comes from the source the
+ * proposal produced, so it is exactly what the PR commits.
+ */
+export function proposalStates(changes, afterSource) {
+  const after = new Map(readTable(afterSource).areas.map(area => [area.id, area]));
+  return Object.fromEntries(changes.map(change => {
+    let before = null;
+    try { before = change.baseRaw ? reviewState(readRaw(change.baseRaw)) : null; }
+    catch { throw new Error(`Conflict: ${change.id} has an unreadable original entry. Sync the plugin.`); }
+    return [change.id, {before, after: change.action === 'remove' ? null : reviewState(after.get(change.id))}];
   }));
 }
 
-function combinedState(raws) {
-  const state=reviewState(raws[0]);
-  if(raws.length>1) {
-    const entranceEntry=reviewState(raws[1]);
-    Object.assign(state,{entranceEntry,entrance:entranceEntry.entrance,entranceRaw:entranceEntry.entranceRaw,
-      entranceChunks:entranceEntry.entranceChunks,entranceRegions:entranceEntry.regions,
-      entranceNotifyChunks:entranceEntry.chunks,entranceDangerous:entranceEntry.notifyRegion});
-  }
-  return state;
+const DEATH = {ALL_HARDCORE: 'Every hardcore account', GROUP_HARDCORE_ONLY: 'Group hardcore only', SAFE: 'Safe for everyone'};
+const LAYOUT = {inside: 'Inside the area', dangerous: 'Dangerous approach', lobby: 'Safe lobby; only the entrance warns'};
+const seconds = value => value == null ? 'Plugin default' : `${value} seconds`;
+const floors = state => [state.planeAll != null ? `floor ${state.planeAll} everywhere` : null, ...Object.entries(state.planeByRegion ?? {}).map(([r, p]) => `region ${r}: floor ${p}`)].filter(Boolean);
+
+/** The lines a reviewer reads, in plain words. */
+/** @param {any} state @returns {[string, string][]} */
+export function stateLines(state) {
+  const e = state.entrance;
+  return [
+    ['Name', state.name],
+    ['Dangerous for', DEATH[state.deathType]],
+    ['Only inside an instance', state.onlyInInstance ? 'Yes' : 'No'],
+    // Dungeons and minigames only show these when their entry actually sets them.
+    ...[
+      ['Teleport disabled', state.teleportDisabled ? 'Yes' : 'No', state.teleportDisabled],
+      ['Crystal limit', seconds(state.crystalLimit), state.crystalLimit != null],
+      ['Side panel icon', state.icon ?? 'None', state.icon != null],
+      ['Removed by quest', state.untilQuest?.replace(/^Quest\./, '').replaceAll('_', ' ').toLowerCase() ?? 'None', state.untilQuest != null],
+    ].filter(([, , set]) => set || !coverageOnly(state)).map(([label, value]) => [label, value]),
+    ['Regions', state.regions.join(', ')],
+    ['Warns only in chunks', state.warnChunks?.join(', ') ?? 'Whole regions'],
+    ['Never warns in chunks', state.excludeChunks.join(', ') || 'None'],
+    ['Floor rules', floors(state).join('; ') || 'Every floor'],
+    ...(e || !coverageOnly(state) ? [['Entrance', e ? `${LAYOUT[state.layout]} · ${e.kind.replaceAll('_', ' ').toLowerCase()} ${e.ids.join(', ')}` : 'None']] : []),
+    ...(e ? [
+      ['Entrance regions', e.regions.join(', ') || 'The area’s own'],
+      ['Entrance warns only in chunks', e.warnChunks?.join(', ') ?? (e.regions.length ? 'Whole regions' : '—')],
+      ['Detection chunks', e.foundInChunks?.join(', ') ?? 'Anywhere in its regions'],
+      ['Keep “Enter” first', e.prioritized ? 'Yes' : 'No'],
+      ['Warning text under the entrance', e.overlayText ? 'Yes' : 'No'],
+      ['One warning for side-by-side objects', e.sharedText ? 'Yes' : 'No'],
+      ['Inside direction', e.direction?.replaceAll('_', ' ').toLowerCase() ?? 'Not set'],
+      ['Entrance floor', e.plane ?? 'Any'],
+      ['Only while the player is in', e.onlyInRegions?.join(', ') ?? 'Anywhere'],
+    ] : []),
+    ...state.rules.map(rule => ['Kept as written', rule]),
+  ].map(([label, value]) => [label, String(value)]);
 }
 
-export function stateDifferences(before,after) {
-  const added=[],removed=[];
-  const scalar=(label,a,b)=>{if(a!==b){if(a!=null)removed.push(`${label}: ${a}`);if(b!=null)added.push(`${label}: ${b}`);}};
-  const list=(label,a=[],b=[])=>{const plus=b.filter(v=>!a.includes(v)),minus=a.filter(v=>!b.includes(v));if(plus.length)added.push(`${label}: ${plus.join(', ')}`);if(minus.length)removed.push(`${label}: ${minus.join(', ')}`);};
-  scalar('Display name',before.name,after.name);
-  scalar('Death classification',before.deathType,after.deathType);
-  scalar('Recommended inactivity time (seconds)',before.recommendedSeconds,after.recommendedSeconds);
-  scalar('Pet icon',before.petIcon,after.petIcon);
-  list('Regions',before.regions,after.regions);
-  list('Coverage chunks',before.chunks,after.chunks);
-  list('Entrance regions',before.entranceRegions,after.entranceRegions);
-  list('Entrance notification chunks',before.entranceNotifyChunks,after.entranceNotifyChunks);
-  scalar('Entrance area dangerous',before.entranceDangerous,after.entranceDangerous);
-  scalar('Boss fight instanced',before.bossInstanced??false,after.bossInstanced??false);
-  scalar('Coverage mode',before.chunks.length?'Selected chunks':'Whole regions',after.chunks.length?'Selected chunks':'Whole regions');
-  if((before.entrance||!before.entranceRaw)&&(after.entrance||!after.entranceRaw)) {
-    scalar('Entrance',before.entrance?'Configured':null,after.entrance?'Configured':null);
-    for(const [key,label] of [['overlay','Entrance priority'],['direction','Entrance direction'],['plane','Entrance plane'],['objectType','Entrance object type']])
-      scalar(label,before.entrance?before.entrance[key]||'default':null,after.entrance?after.entrance[key]||'default':null);
-    list('Entrance IDs',before.entrance?.ids,after.entrance?.ids);
-    list('Entrance chunks',before.entrance?.chunks,after.entrance?.chunks);
-  } else scalar('Entrance configuration',before.entranceRaw,after.entranceRaw);
-  list('Additional settings',before.extraSettings,after.extraSettings);
-  return {added,removed};
-}
-
-export function comparisonEvidence(changes,states,contexts,sources) {
-  const result={panels:[],contexts:{},sources:{}};
-  for(const change of changes) {
-    const pair=states[change.id],supplied=contexts?.[change.id]??{};
-    for(const phase of pair.before?['before','after']:['after']) {
-      const state=pair[phase];
-      const arena=supplied.arena;
-      const entranceRegion=state.entranceRegions?.[0]??state.regions[0];
-      const fallback=regionOrigin(entranceRegion);
-      const entrance=supplied.entrance??{...arena,x:fallback.x+32,y:fallback.y+32,region:entranceRegion};
-      const plane={GROUND:0,FIRST_FLOOR:1,SECOND_FLOOR:2}[state.entrance?.plane];
-      const entranceContext={...entrance,...(plane===undefined?{}:{plane})};
-      const c={...state,regions:state.arenaRegions??state.regions,entrance:state.entranceRaw?{chunks:state.entranceChunks}:undefined};
-      const plan=evidencePlan([pair.before||hasEntrancePolicy(change)?c:change],{[c.id]:{arena,entrance:entranceContext}},sources);
-      // Unrestricted entrance detection applies throughout the entry's coverage.
-      // A selected preview location must not narrow the before/after evidence.
-      if(pair.before&&state.entranceRaw&&!state.entranceChunks.length) {
-        const sample=plan.panels.find(p=>p.kind==='entrance');
-        plan.panels=plan.panels.filter(p=>p.kind!=='entrance');
-        for(const [index,group] of regionGroups(state.entranceRegions??state.regions).entries()) {
-          const xs=group.map(id=>id>>8),ys=group.map(id=>id&255);
-          plan.panels.push({...sample,id:`${c.id}-entrance-${index+1}`,regions:group,minX:Math.min(...xs),maxY:Math.max(...ys),columns:Math.max(...xs)-Math.min(...xs)+1,rows:Math.max(...ys)-Math.min(...ys)+1});
-        }
-      }
-      if(state.entranceRegions?.length) {
-        const notification=evidencePlan([{...c,regions:state.entranceRegions,chunks:state.entranceNotifyChunks??[],entrance:undefined}],{[c.id]:{arena:entranceContext}},sources);
-        plan.panels=plan.panels.filter(p=>p.kind!=='entrance');
-        plan.panels.push(...notification.panels.map(p=>({...p,id:p.id.replace('-arena-','-notification-'),kind:'notification',detectionChunks:state.entranceChunks??[],label:state.bossInstanced?'Entrance (outside instance)':state.entranceDangerous===false?'Entrance coverage (region notifications disabled)':'Entrance notification coverage'})));
-        plan.panels=plan.panels.map(p=>p.kind==='entrance'?{...p,label:'Entrance object detection'}:p);
-      }
-      if(state.bossInstanced)plan.panels=plan.panels.map(p=>p.kind==='arena'?{...p,label:'Arena coverage (inside instance only)'}:p);
-      result.panels.push(...plan.panels.map(p=>pair.before?{...p,id:p.id.replace(`${c.id}-`,`${c.id}-${phase}-`),state:phase}:p));
-      result.contexts[c.id]={...result.contexts[c.id],[phase]:plan.contexts[c.id]};
-      result.sources[c.id]=[...new Set([...(result.sources[c.id]??[]),...plan.sources[c.id]])].sort();
-    }
-  }
-  if(result.panels.length>32)throw new Error('This selection needs more than 32 screenshots. Split it into smaller PRs.');
-  return result;
+/** Lines that differ between two states, for the PR's “What changes” list. */
+export function stateDifferences(before, after) {
+  const a = new Map(before ? stateLines(before) : []), b = new Map(after ? stateLines(after) : []);
+  const added = [], removed = [];
+  for (const [label, value] of b) if (a.get(label) !== value) added.push(`${label}: ${value}`);
+  for (const [label, value] of a) if (b.get(label) !== value) removed.push(`${label}: ${value}`);
+  return {added, removed};
 }

@@ -1,15 +1,9 @@
-import {isDungeon} from './encounter-kind.mjs';
+import {coverageOnly} from './plugin/types.mjs';
 import { regionId,regionOrigin,chunkOrigin } from './coordinates.mjs';
-import { splitArgs,maskJava } from './java.mjs';
-import {entranceConstructor} from './entrance.mjs';
 
-export function originalEntranceChunks(optionalArgs=[]) {
-  const entrance=optionalArgs.find(s=>maskJava(s).trim().startsWith('new EscapeCrystalNotifyRegionEntrance('));
-  if(!entrance)return [];
-  const constructor=entranceConstructor(maskJava(entrance));
-  const args=splitArgs(constructor.slice(constructor.indexOf('(')+1,-1));
-  const list=args.find(a=>/^List\.of\([\d,\s]*\)$/.test(a));
-  return list?list.slice(list.indexOf('(')+1,-1).split(',').map(s=>Number(s.trim())).filter(Number.isInteger):[];
+/** Where the plugin looks for this area's entrance object today. */
+export function originalEntranceChunks(boss) {
+  return boss?.entry?.entrance?.foundInChunks ?? [];
 }
 export function sameLocation(a,b){
   return a.region===b.region && (a.plane??0)===(b.plane??0) && (a.mapId===null||b.mapId===null||a.mapId===b.mapId);
@@ -37,7 +31,7 @@ export function encounterLocations(boss){
   const score=m=>(m.role==='arena'?100:0)+words.filter(w=>m.title.toLowerCase().includes(w)).length*20+(/cave|lair|chamber|dungeon/i.test(m.title)?15:0);
   const arena=dedupe(boss.maps.filter(m=>m.role!=='entrance')).sort((a,b)=>score(b)-score(a));
   const pluginLocation=(x,y,role)=>({x,y,region:regionId(x,y),plane:null,mapId:null,role,caption:'Current plugin coverage',source:'https://github.com/Xylot/escape-crystal-notify',title:'Plugin source',revision:null,verified:false});
-  if(!entrance.length)for(const id of originalEntranceChunks(boss.entranceEntry?.optionalArgs??boss.optionalArgs)){
+  if(!entrance.length)for(const id of originalEntranceChunks(boss)){
     const p=chunkOrigin(id),next=pluginLocation(p.x+4,p.y+4,'entrance');
     if(!entrance.some(l=>sameLocation(l,next)))entrance.push(next);
   }
@@ -45,8 +39,8 @@ export function encounterLocations(boss){
   return {arena,entrance,shared:!!arena[0]&&!!entrance[0]&&sameLocation(arena[0],entrance[0])};
 }
 export function suggestedArenaRegions(boss){
- if(boss.raw||boss.regions.length)return [...boss.regions];
- if(isDungeon(boss)||boss.supportedBy?.length)return [];
+ if(boss.entry||boss.regions?.length)return [...(boss.entry?.regions??boss.regions)];
+ if(coverageOnly(boss)||boss.supportedBy?.length)return [];
  const {arena}=encounterLocations(boss);
  const words=boss.name.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
  const confident=arena.filter(m=>m.role==='arena'||(/cave|lair|chamber|dungeon/i.test(m.title)&&words.some(w=>m.title.toLowerCase().includes(w))));

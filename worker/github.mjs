@@ -1,6 +1,5 @@
 import { HttpError } from './security.mjs';
-import { JAVA_PATH } from '../src/core/proposal.mjs';
-import {METADATA_PATHS} from '../src/core/encounter-metadata.mjs';
+import {SOURCE_PATHS} from '../src/core/plugin/layout.mjs';
 
 export class GitHub {
   constructor(token, fetcher=(...args)=>fetch(...args)){this.token=token;this.fetcher=fetcher;}
@@ -12,12 +11,12 @@ export class GitHub {
   async optional(path){try{return await this.request(path);}catch(e){if(e.githubStatus===404)return null;throw e;}}
   async upstream(repo,branch){
     const commit=await this.request(`/repos/${repo}/commits/${encodeURIComponent(branch)}`);
-    const sources=Object.fromEntries(await Promise.all([JAVA_PATH,...METADATA_PATHS].map(async path=>{
+    const sources=Object.fromEntries(await Promise.all(SOURCE_PATHS.map(async path=>{
       const blob=await this.request(`/repos/${repo}/contents/${path}?ref=${commit.sha}`);
       if(blob.encoding!=='base64')throw new HttpError(502,'GitHub did not return the plugin source.');
       return [path,new TextDecoder().decode(Uint8Array.from(atob(blob.content.replace(/\s/g,'')),c=>c.charCodeAt(0)))];
     })));
-    return {sha:commit.sha,tree:commit.commit.tree.sha,source:sources[JAVA_PATH],sources};
+    return {sha:commit.sha,tree:commit.commit.tree.sha,sources};
   }
   async fork(repo,login){
     const target=await this.request(`/repos/${repo}`);

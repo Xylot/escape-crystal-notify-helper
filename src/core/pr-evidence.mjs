@@ -1,7 +1,6 @@
-import {isDungeon} from './encounter-kind.mjs';
-import { integer, regionOrigin, regionId, chunkOrigin } from './coordinates.mjs';
-import {splitArgs} from './java.mjs';
-import {originalEntranceChunks} from './encounter.mjs';
+import {integer, regionOrigin, regionId, chunkOrigin} from './coordinates.mjs';
+import {validateChange} from './plugin/validate.mjs';
+import {typeOf, areaType, coverageOnly} from './plugin/types.mjs';
 
 export function wikiSource(value) {
   if (!value) return null;
@@ -45,46 +44,69 @@ export function regionGroups(regions) {
   return groups;
 }
 
-export function evidencePlan(changes, contexts, sources) {
+const chunkRegions = chunks => [...new Set(chunks.map(id => { const p = chunkOrigin(id); return regionId(p.x, p.y); }))];
+/** The map panels one state needs, each a group of nearby regions. */
+function statePanels(state, arena, entrance) {
+  const panels = [], entranceState = state.entrance;
+  const layers = [['arena', arena, state.regions, state.warnChunks ?? [], coverageOnly(state) ? `${areaType(typeOf(state)).label} coverage` : state.onlyInInstance ? 'Arena coverage (inside an instance only)' : 'Arena coverage']];
+  if (entranceState?.regions.length) layers.push(['notification', entrance, entranceState.regions, entranceState.warnChunks ?? [],
+    entranceState.onlyEntranceWarns ? 'Entrance lobby (only the entrance warns)' : 'Entrance approach (warns)']);
+  if (entranceState?.foundInChunks?.length) layers.push(['entrance', entrance, chunkRegions(entranceState.foundInChunks), entranceState.foundInChunks, 'Entrance object detection']);
+  for (const [kind, context, regions, chunks, label] of layers) {
+    if (!context) continue;
+    for (const [index, group] of regionGroups(regions).entries()) {
+      const xs = group.map(id => id >> 8), ys = group.map(id => id & 255);
+      const selectedChunks = chunks.filter(id => { const p = chunkOrigin(id); return group.includes(regionId(p.x, p.y)); });
+      panels.push({id: `${state.id}-${kind}-${index + 1}`, bossId: state.id, name: state.name, kind, label, context, regions: group, chunks: selectedChunks,
+        restrictChunks: chunks.length > 0, renderScale: 2, minX: Math.min(...xs), maxY: Math.max(...ys), columns: Math.max(...xs) - Math.min(...xs) + 1, rows: Math.max(...ys) - Math.min(...ys) + 1});
+    }
+  }
+  return panels;
+}
+
+/**
+ * Screenshots for each change's states. `states` maps an ID to {before, after},
+ * where before is null for a new area.
+ */
+export function evidencePlan(changes, states, contexts, sources) {
   const panels = [], normalizedContexts = {}, normalizedSources = {};
   for (const change of changes) {
-    const supplied = contexts?.[change.id] ?? {};
-    const priorityChanged = change.entranceOverlay && change.baseRaw?.includes('EscapeCrystalNotifyRegionEntrance(') && !change.baseRaw.includes(`OverlayType.${change.entranceOverlay}`);
-    const preservedChunks = priorityChanged ? originalEntranceChunks(splitArgs(change.baseRaw.slice(change.baseRaw.indexOf('(')+1,-1))) : [];
-    const entranceChunks = change.entrance?.chunks ?? preservedChunks;
-    const arena = mapContext(supplied.arena), entrance = change.entrance || priorityChanged ? mapContext(supplied.entrance) : null;
-    normalizedContexts[change.id] = { arena, ...(entrance ? { entrance } : {}) };
+    const pair = states[change.id], supplied = contexts?.[change.id] ?? {};
+    const after = pair.after ?? pair.before;
+    const arena = mapContext(supplied.arena);
+    const needsEntrance = !!(pair.after?.entrance || pair.before?.entrance);
+    const entrance = needsEntrance ? mapContext(supplied.entrance ?? fallbackContext(supplied.arena, after)) : null;
+    normalizedContexts[change.id] = {arena, ...(entrance ? {entrance} : {})};
     const links = new Set((sources?.[change.id] ?? []).map(wikiSource).filter(Boolean));
     for (const context of [arena, entrance].filter(Boolean)) {
-      if (context.source) {
-        links.add(context.source);
-        if (context.revision) { const url = new URL(context.source); url.searchParams.set('oldid', String(context.revision)); links.add(url.href); }
-      }
+      if (!context.source) continue;
+      links.add(context.source);
+      if (context.revision) { const url = new URL(context.source); url.searchParams.set('oldid', String(context.revision)); links.add(url.href); }
     }
-    if (!links.size || links.size > 12) throw new Error(`Provide 1–12 wiki sources for ${change.name}.`);
+    if (!links.size || links.size > 12) throw new Error(`Provide 1–12 wiki sources for ${after.name}.`);
     normalizedSources[change.id] = [...links].sort();
-    const entranceRegions = entranceChunks.length ? [...new Set(entranceChunks.map(id => { const p = chunkOrigin(id); return regionId(p.x, p.y); }))] : change.entranceRegions??(entrance ? [integer(change.entranceRegion ?? supplied.entrance.region ?? regionId(entrance.x, entrance.y), 0, 65535, 'Entrance region')] : []);
-    for (const [kind, context, regions, chunks] of [['arena', arena, change.regions, change.chunks ?? []], ['entrance', entrance, entranceRegions, entranceChunks]]) {
-      if (!context) continue;
-      for (const [index, group] of regionGroups(regions).entries()) {
-        const xs = group.map(id=>id>>8), ys = group.map(id=>id&255);
-        const selectedChunks = chunks.filter(id=>{ const p=chunkOrigin(id);return group.includes(regionId(p.x,p.y)); });
-        panels.push({ id: `${change.id}-${kind}-${index+1}`, bossId: change.id, name: change.name, kind, ...(isDungeon(change)?{label:'Dungeon coverage'}:{}), context, regions: group, chunks: selectedChunks, restrictChunks: chunks.length > 0, renderScale: 2,
-          minX: Math.min(...xs), maxY: Math.max(...ys), columns: Math.max(...xs)-Math.min(...xs)+1, rows: Math.max(...ys)-Math.min(...ys)+1 });
-      }
+    for (const phase of pair.before && pair.after ? ['before', 'after'] : ['after']) {
+      const state = pair[phase] ?? pair.before;
+      const phased = statePanels(state, arena, entrance).map(p => pair.before && pair.after ? {...p, id: p.id.replace(`${state.id}-`, `${state.id}-${phase}-`), state: phase} : p);
+      panels.push(...phased);
     }
   }
   if (panels.length > 32) throw new Error('This selection needs more than 32 screenshots. Split it into smaller PRs.');
-  return { panels, contexts: normalizedContexts, sources: normalizedSources };
+  return {panels, contexts: normalizedContexts, sources: normalizedSources};
 }
 
+function fallbackContext(arena, state) {
+  const region = state.entrance?.regions[0] ?? (state.entrance?.foundInChunks?.length ? chunkRegions(state.entrance.foundInChunks)[0] : state.regions[0]);
+  if (!arena || region == null) return arena;
+  const p = regionOrigin(region);
+  return {...arena, x: p.x + 32, y: p.y + 32, region};
+}
+
+/** Only well-formed v5 changes, in a stable order. */
 export function cleanChanges(changes) {
-  if (!Array.isArray(changes) || changes.length > 100) throw new Error('Choose 1–100 encounters.');
-  return changes.map(c => {
-    const result = Object.fromEntries(['bossInstanced','recommendedSeconds','petIcon','metadataBase','id','name','regionType','regions','deathType','baseRaw','chunks','entranceOverlay','entranceRegion','entranceDangerous','entranceNotifyChunks','entranceBaseRaw'].filter(key=>c[key]!==undefined).map(key=>[key,c[key]]));
-    if (c.entrance) result.entrance = Object.fromEntries(['overlay','direction','plane','objectType','ids','chunks','bossInstanced'].map(key=>[key,c.entrance[key]]));
-    return result;
-  }).sort((a,b)=>a.id.localeCompare(b.id));
+  if (!Array.isArray(changes) || !changes.length || changes.length > 100) throw new Error('Choose 1–100 areas.');
+  return changes.map(c => validateChange({id: c.id, type: c.type, action: c.action, baseRaw: c.baseRaw ?? null, ...(c.action === 'remove' ? {} : {fields: c.fields})}))
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function stableJSON(value) {

@@ -5,15 +5,19 @@ import {prepareModels} from './pr-models';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Boss, Draft, EvidenceContexts } from './types';
 import { encounterLocations } from './core/encounter.mjs';
+import { draftChange } from './core/drafts.mjs';
+import { entranceMapRegions } from './core/entrance-area.mjs';
 import { cleanChanges, stableJSON } from './core/pr-evidence.mjs';
 import { wikiUrl } from './core/wiki.mjs';
 import { prJSON, signIn, signOut, PRFailure } from './pr-client';
 import { renderEvidence, type EvidenceImage } from './pr-screenshots';
 import { Icon } from './Icons';
+import { PROPOSAL_VERSION } from './core/plugin/layout.mjs';
+import { SCHEMA_HASH } from './core/plugin/proposal.mjs';
 
 
 const HISTORY='escape-crystal-pr-history:v1';
-const statusText:Record<string,string>={prepared:'Ready to create',working:'Finishing submission…','creating-fork':'Creating your fork…','uploading-screenshots':'Uploading screenshots…','committing-code':'Committing boss changes…','creating-pr':'Creating your pull request…','updating-pr':'Updating your pull request…',complete:'Pull request created',closed:'Pull request closed',merged:'Pull request merged',retry:'Submission needs a retry'};
+const statusText:Record<string,string>={prepared:'Ready to create',working:'Finishing submission…','creating-fork':'Creating your fork…','uploading-screenshots':'Uploading screenshots…','committing-code':'Committing area changes…','creating-pr':'Creating your pull request…','updating-pr':'Updating your pull request…',complete:'Pull request created',closed:'Pull request closed',merged:'Pull request merged',retry:'Submission needs a retry'};
 function remember(signature:string,record:any){try{const saved=JSON.parse(localStorage.getItem(HISTORY)||'{}');saved[signature]={id:record.id,revision:record.revision,pr:record.pr,status:record.status};localStorage.setItem(HISTORY,JSON.stringify(saved));}catch{/* Server status remains authoritative. */}}
 
 export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draft[];bosses:Boss[];contexts:EvidenceContexts;onClose:()=>void}){
@@ -23,10 +27,11 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
     const evidence:Record<string,any>={},sources:Record<string,string[]>={};
     for(const d of drafts){const b=bosses.find(b=>b.id===d.id);if(!b)continue;const locations=encounterLocations(b),saved=contexts[d.id];
       const arena=saved?.arena??locations.arena[0],entrance=saved?.entrance??locations.entrance[0];
-      evidence[d.id]={arena,entrance:entrance?{...entrance,plane:d.entrancePlane??entrance.plane??0,region:d.entranceRegion??entrance.region}:undefined};
+      const regions=entranceMapRegions(d);
+      evidence[d.id]={arena,entrance:entrance?{...entrance,plane:d.entrance?.plane??entrance.plane??0,region:regions[0]??entrance.region}:undefined};
       sources[d.id]=[wikiUrl(b.wikiTitle)];
     }
-    return {changes:cleanChanges(drafts),contexts:evidence,sources};
+    return {changes:cleanChanges(drafts.map(draftChange)),contexts:evidence,sources};
   },[drafts,bosses,contexts]);
   const signature=stableJSON({input,imageSelections:drafts.map(d=>contexts[d.id]?.entranceImage),categories:bosses.filter(b=>drafts.some(d=>d.id===b.id)).map(b=>[b.id,b.categories])});
   useEffect(()=>{mounted.current=true;prJSON('/session').then(user=>{if(mounted.current)setLogin(user.login);}).catch(()=>{});return()=>{mounted.current=false;};},[]);
@@ -39,7 +44,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
       setBusy('Finding entrance model variants…');
       const presentation=await prepareModels(drafts,bosses,contexts);
       setBusy('Checking the latest plugin source…');
-      const result=await prJSON('/prepare',{...input,presentation});if(!mounted.current)return;
+      const result=await prJSON('/prepare',{...input,presentation,proposalVersion:PROPOSAL_VERSION,schemaHash:SCHEMA_HASH});if(!mounted.current)return;
       setPreview(result);setTitle(result.title);setIntroduction(result.introduction);remember(signature,result);
       if(!result.pr){const next=await renderEvidence(result.evidence.panels,value=>{if(mounted.current)setBusy(value);});if(mounted.current)setImages(next);}
     }catch(e){handleError(e);}finally{if(mounted.current)setBusy('');}
@@ -59,7 +64,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
   return <div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="pr-title" className="modal pr-composer">
     <button className="close" onClick={onClose} aria-label="Close pull request preview">×</button>
     <div className="eyebrow">CONTRIBUTE ON GITHUB</div><h2 id="pr-title">{closed?'Your pull request was closed':merged?'Your pull request was merged':complete?'Your pull request is ready':preview?.updatePR?`Update pull request #${preview.updatePR.number}`:'Review a pull request'}</h2>
-    <p>{drafts.length===1?drafts[0].name:`${drafts.length} encounters`} · Your local drafts stay saved.</p>
+    <p>{drafts.length===1?drafts[0].name:`${drafts.length} areas`} · Your local drafts stay saved.</p>
     {!login?<div className="pr-connect"><h3>Connect your GitHub account</h3><p>Authorize public-repository access to create a branch in your fork and open a PR. GitHub credentials stay on the backend.</p><button className="primary" disabled={!!busy} onClick={()=>connect()}>Sign in with GitHub</button><button onClick={()=>connect(true)}>Continue in this tab</button></div>:<div className="pr-account"><span>Signed in as <strong>{login}</strong></span><button disabled={!!busy} onClick={async()=>{await signOut();setLogin('');}}>Sign out</button></div>}
     {!preview&&error&&<div role="alert" className="export-issue"><strong>Needs attention</strong><p>{error}</p></div>}
     {!preview&&busy&&<p role="status" className="pr-progress"><span className="loading-spinner"/>{busy}</p>}
@@ -70,7 +75,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
         <label className="field">PR title<input value={title} maxLength={200} disabled={!!busy} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="field">Introduction<textarea rows={3} value={introduction} maxLength={6000} disabled={!!busy} onChange={e=>setIntroduction(e.target.value)}/></label>
       </>}
-      <h3>Encounter changes</h3><div className="pr-summary">{preview.changes.map((c:any)=><EncounterSummary key={c.id} change={c} preview={preview} images={images}/>)}</div>
+      <h3>Area changes</h3><div className="pr-summary">{(preview.warnings??[]).map((w:string)=><p className="warning" key={w}>{w}</p>)}{preview.changes.map((c:any)=><EncounterSummary key={c.id} change={c} preview={preview} images={images}/>)}</div>
       {!complete&&images.length!==preview.evidence.panels.length&&!busy&&<p className="export-issue">Screenshots are incomplete. Refresh the preview to retry before submitting.</p>}
       <details className="review-code"><summary>Code changes</summary><div className="pr-diff">{reviewDiff(preview.patch).map((file:any)=><section key={file.path}><h4>{file.path}</h4><pre>{file.changes.map((line:any,index:number)=><span className={`diff-${line.kind}`} key={index}><span className="diff-line-number">{line.line}</span>{line.kind==="added"?"+":"−"} {line.text}</span>)}</pre></section>)}</div></details>
       <details className="review-code"><summary>Generated PR description</summary><pre>{preview.body.replace(preview.introduction,introduction)}</pre></details>

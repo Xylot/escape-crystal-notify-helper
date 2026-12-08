@@ -4,7 +4,7 @@ import { BossSigil } from './Icons';
 import { loadParser } from './parser';
 import { createImageCache, resolveBossImage } from './core/boss-images.mjs';
 import type { Boss } from './types';
-import {isDungeon} from './core/encounter-kind.mjs';
+import {isDungeon} from './core/plugin/types.mjs';
 import {resolveDungeonImage} from './core/dungeons.mjs';
 
 export type BossImage = { url: string; width: number; height: number; source: string; filePage: string; fetchedAt: number;kind?:string;map?:{width:number;height:number;tiles:{url:string;x:number;y:number}[]} };

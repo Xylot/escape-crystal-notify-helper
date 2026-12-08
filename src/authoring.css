@@ -2150,7 +2150,7 @@ button,input:not([type=checkbox]),select,summary {
 .authoring-view .export-card > p { margin:8px 0 16px; }
 
 @media (min-width:901px) and (min-height:700px) {
-  .authoring-view .authoring[data-step="setup"] .authoring-stage { overflow:auto; }
+  .authoring-view .authoring:is([data-step="details"],[data-step="entrance"]) .authoring-stage { overflow:auto; }
 
   .authoring-view .authoring-header > div:first-child { display:flex; align-items:center; gap:20px; }
   .authoring-view .authoring-header .back-discovery { margin:0; flex-shrink:0; }

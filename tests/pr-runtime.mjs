@@ -18,7 +18,7 @@ export async function runtime({port=0,origin='http://editor.test',interactive=fa
     const path=url.pathname,method=request.method;
     if(path==='/user')return response({id:42,login:'local-contributor'});
     if(path==='/repos/test/plugin/commits/master')return response({sha:snapshot.baseCommit,commit:{tree:{sha:'base-tree'}}});
-    if(path.includes('/contents/'))return response({encoding:'base64',content:Buffer.from(snapshot.source).toString('base64')});
+    if(path.includes('/contents/')){const file=snapshot.sources[decodeURIComponent(path.split('/contents/')[1])];return file==null?response({},404):response({encoding:'base64',content:Buffer.from(file).toString('base64')});}
     if(path==='/repos/test/plugin')return response({id:1,name:'plugin',owner:{login:'test'}});
     if(path==='/repos/local-contributor/plugin')return response({id:2,name:'plugin',full_name:'local-contributor/plugin',fork:true,parent:{id:1},private:false});
     if(path==='/repos/test/plugin/pulls/123')return response(pr);

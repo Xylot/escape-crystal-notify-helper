@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {entranceMapSuggestions,uniqueEntranceMapChoices} from '../src/core/entrance-map-suggestions.mjs';
-import {locationAreaChange} from '../src/core/location-defaults.mjs';
 import {chunkId,regionId} from '../src/core/coordinates.mjs';
 const region=regionId(3200,3200), chunk=chunkId(3200,3200);
 const data={sha:'abc123',regions:{[region]:{locs:[
@@ -57,13 +56,4 @@ test('same-chunk objects consolidate without merging planes or losing distinct p
   assert.equal(grouped.entranceObjects.length,3);
   assert.equal(maps.find(map=>map.plane===1).entranceObjects.length,1);
   assert.deepEqual(JSON.parse(JSON.stringify(grouped)).entranceObjects,grouped.entranceObjects);
-});
-
-test('choosing a suggested map presets notification coverage without replacing arena or object settings',()=>{
-  const map=entranceMapSuggestions(data,{name:'Brutus',regions:[region],chunks:[chunk]})[0];
-  const draft={regions:[region],entrance:{ids:['99'],chunks:[chunk]},entranceDangerous:true};
-  const patch=locationAreaChange({},draft,JSON.parse(JSON.stringify(map)),true,null);
-  assert.deepEqual(patch,{entranceRegion:region,entrancePlane:0,entranceNotifyChunks:[chunk]});
-  assert.deepEqual({...draft,...patch}.entrance,draft.entrance);
-  assert.deepEqual(draft.regions,[region]);
 });

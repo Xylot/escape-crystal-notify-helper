@@ -34,12 +34,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: npm run refresh
+      - name: Stop when the plugin changed in a way the helper can't read
+        if: steps.refresh.outputs.plugin_incompatible == 'true'
+        run: |
+          echo "::error::The plugin's area table changed in a way this helper can't read. Update the helper's plugin adapter (src/core/plugin) before the next publish."
+          exit 1
       - name: Report stale snapshot
         if: steps.refresh.outcome == 'failure'
         run: echo '::warning::Refresh failed. Publishing the previous snapshot with its original timestamp.'
-      - name: Check refreshed boss Java round trips
-        if: steps.refresh.outcome == 'success'
-        run: npm run test:bosses
+      - name: Check the plugin table round trips and passes its rules
+        run: npm run check:plugin
       - run: npm run build
         env:
           VITE_PR_API_URL: ${{ vars.VITE_PR_API_URL }}

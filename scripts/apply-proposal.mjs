@@ -1,13 +1,21 @@
-import { readFile,writeFile } from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import { applyProposalFiles,JAVA_PATH } from '../src/core/proposal.mjs';
-import {hasMetadata,METADATA_PATHS} from '../src/core/encounter-metadata.mjs';
-const [file,root='.']=process.argv.slice(2);
-if(!file)throw new Error('Usage: node scripts/apply-proposal.mjs proposal.json /path/to/plugin');
-const text=await readFile(file,'utf8');if(Buffer.byteLength(text)>60000)throw new Error('Proposal exceeds 60 KB.');
-const proposal=JSON.parse(text),paths=[JAVA_PATH,...(proposal.changes?.some(hasMetadata)?METADATA_PATHS:[])];
-const sources=Object.fromEntries(await Promise.all(paths.map(async file=>[file,await readFile(path.resolve(root,file),'utf8')])));
-// Validate every file before writing any of them.
-const result=applyProposalFiles(sources,proposal);
-for(const [file,source] of Object.entries(result))if(source!==sources[file])await writeFile(path.resolve(root,file),source);
-console.log(`Applied ${proposal.changes.length} changes across ${Object.keys(result).length} plugin source files.`);
+import {applyProposal} from '../src/core/plugin/proposal.mjs';
+import {AREAS_PATH} from '../src/core/plugin/layout.mjs';
+import {exportOptions} from '../src/core/export-options.mjs';
+
+// Applies a helper proposal to a plugin checkout: the maintainer workflow's
+// path for proposals sent without the PR backend.
+
+const [file, root = '.'] = process.argv.slice(2);
+if (!file) throw new Error('Usage: node scripts/apply-proposal.mjs proposal.json /path/to/plugin');
+const text = await readFile(file, 'utf8');
+if (Buffer.byteLength(text) > 200000) throw new Error('The proposal is larger than 200 KB.');
+const proposal = JSON.parse(text);
+const target = path.resolve(root, AREAS_PATH);
+const source = await readFile(target, 'utf8');
+const {files, report, warnings} = applyProposal(source, proposal, exportOptions(source));
+await writeFile(target, files[AREAS_PATH]);
+for (const warning of warnings) console.warn(`::warning::${warning.message}`);
+for (const item of report) for (const call of item.dropped) console.warn(`::warning::${item.id}: removed ${call}, which referred to entrance IDs that are gone.`);
+console.log(`Applied ${proposal.changes.length} change${proposal.changes.length === 1 ? '' : 's'} to ${AREAS_PATH}.`);

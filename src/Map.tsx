@@ -5,7 +5,7 @@ import {regionId,regionTileUrl,chunkId,wikiRegionTileUrl} from './core/coordinat
 import {paintGrid} from './core/map-grid.mjs';
 import {sparseMapBounds} from './core/map-framing.mjs';
 import type {Location} from './types';
-type Props={selected:number[];existing:number[];locations:Location[];center:[number,number];plane:number;onToggle:(id:number)=>void;chunks:number[];chunkMode:boolean;onChunkToggle:(id:number)=>void;tileSource?:Location['tiles']};
+type Props={selected:number[];existing:number[];locations:Location[];center:[number,number];plane:number;onToggle:(id:number)=>void;chunks:number[];chunkMode:boolean;onChunkToggle:(id:number)=>void;tileSource?:Location['tiles'];marked?:number[];markTone?:'exclude'|'found';hint?:string};
 class MapTiles extends L.GridLayer {public createTile(_coords:L.Coords,_done:L.DoneCallback):HTMLElement{return document.createElement('div');}}
 function shadeTerrain(tile:HTMLElement,state:Props){
  const region=Number(tile.dataset.region),base=tile.children[0] as HTMLImageElement,color=tile.children[1] as HTMLImageElement;
@@ -48,7 +48,7 @@ export function RegionMap(props:Props){
   const fallback=()=>{worker?.terminate();worker=null;setWorkerMode(false);for(const job of jobs.values()){paintGrid(job.tile.getContext('2d'),job.state);job.done(undefined,job.tile);}jobs.clear();};
   try{if(typeof OffscreenCanvas!=='undefined'){worker=new Worker(new URL('./map.worker.js',import.meta.url),{type:'module'});setWorkerMode(true);worker.onmessage=({data})=>{const job=jobs.get(data.id);jobs.delete(data.id);if(job){if(data.bitmap){job.tile.getContext('2d')?.drawImage(data.bitmap,0,0);data.bitmap.close();}else paintGrid(job.tile.getContext('2d'),job.state);job.done(undefined,job.tile);}else data.bitmap?.close();};worker.onerror=fallback;}}catch{fallback();}
   const overlay=new MapTiles({...options,pane:'overlayPane'});
-  overlay.createTile=(coords,done)=>{const tile=document.createElement('canvas');tile.width=tile.height=256;tile.style.pointerEvents='none';const s=latest.current;const state={region:(coords.x<<8)|(-coords.y-1),selected:s.selected,existing:s.existing,chunks:s.chunks,chunkMode:s.chunkMode,fine:fineRef.current};if(worker){const id=++sequence;jobs.set(id,{tile,state,done});worker.postMessage({id,state});}else {paintGrid(tile.getContext('2d'),state);setTimeout(()=>done(undefined,tile),0);}return tile;};
+  overlay.createTile=(coords,done)=>{const tile=document.createElement('canvas');tile.width=tile.height=256;tile.style.pointerEvents='none';const s=latest.current;const state={region:(coords.x<<8)|(-coords.y-1),selected:s.selected,existing:s.existing,chunks:s.chunks,chunkMode:s.chunkMode,fine:fineRef.current,marked:s.marked??[],markTone:s.markTone??'exclude'};if(worker){const id=++sequence;jobs.set(id,{tile,state,done});worker.postMessage({id,state});}else {paintGrid(tile.getContext('2d'),state);setTimeout(()=>done(undefined,tile),0);}return tile;};
   overlay.addTo(m);grid.current=overlay;pins.current=L.layerGroup().addTo(m);
   m.on('zoomend',()=>setZoom(m.getZoom()));
   m.on('click',(e:L.LeafletMouseEvent)=>{const x=Math.floor(e.latlng.lng),y=Math.floor(e.latlng.lat);if(x<0||y<0||x>16383||y>16383)return;const s=latest.current;if(s.chunkMode)s.onChunkToggle(chunkId(x,y));else s.onToggle(regionId(x,y));});
@@ -58,7 +58,7 @@ export function RegionMap(props:Props){
   return()=>{active=false;framing.current.epoch++;cancelAnimationFrame(frame);cancelAnimationFrame(fitFrame);element.removeEventListener('pointerdown',manualNavigation,true);element.removeEventListener('wheel',manualNavigation,true);element.removeEventListener('keydown',manualNavigation,true);resize.disconnect();worker?.terminate();jobs.clear();m.remove();map.current=null;};
  },[]);
  useEffect(()=>{framing.current={enabled:true,epoch:framing.current.epoch+1,tiles:new Map()};map.current?.setView([props.center[1],props.center[0]],2,{animate:false});imagery.current?.redraw();},[props.center,props.tileSource,props.plane]);
- useEffect(()=>{grid.current?.redraw();imagery.current?.getContainer()?.querySelectorAll<HTMLElement>('[data-region]').forEach(tile=>shadeTerrain(tile,props));},[props.selected,props.existing,props.chunks,props.chunkMode,fine]);
+ useEffect(()=>{grid.current?.redraw();imagery.current?.getContainer()?.querySelectorAll<HTMLElement>('[data-region]').forEach(tile=>shadeTerrain(tile,props));},[props.selected,props.existing,props.chunks,props.chunkMode,props.marked,props.markTone,fine]);
  useEffect(()=>{
   const group=pins.current;if(!group)return;group.clearLayers();
   for(const pin of props.locations){if(pin.plane!==null&&pin.plane!==props.plane)continue;if(props.tileSource&&pin.mapId!==null&&Number(pin.mapId)!==props.tileSource.mapId)continue;
@@ -67,6 +67,6 @@ export function RegionMap(props:Props){
    if(pin.mtype==='pin'){const icon=L.divIcon({className:'wiki-pointer',iconSize:[26,42],iconAnchor:[13,42],html:'<svg width="26" height="42" viewBox="0 0 26 42"><path d="M13 0C5.8 0 0 5.8 0 13c0 9 13 29 13 29s13-20 13-29C26 5.8 20.2 0 13 0Z" fill="#ff4141"/><circle cx="13" cy="13" r="5.5" fill="white"/></svg>'});L.marker(point,{icon,interactive:false}).addTo(group);}else L.circleMarker(point,{radius:6,color:'#d9a54b',fillOpacity:1,interactive:false}).addTo(group);
   }
  },[props.locations,props.plane,props.tileSource]);
- return <div className="map-wrap" data-renderer={workerMode?'worker':'canvas'}><div ref={host} className="map" aria-label="OSRS region selection map"/><div className="map-note">{props.chunkMode?'Click an 8×8 chunk':'Click a region'} · Drag to pan · Scroll to zoom</div><div className="map-bottom"><code ref={readout}>Explore the map</code><button onClick={()=>setFine(v=>!v)} aria-pressed={fine}>{fine?'Hide':'Show'} grid</button><span>{zoom.toFixed(2)}×</span></div></div>;
+ return <div className="map-wrap" data-renderer={workerMode?'worker':'canvas'}><div ref={host} className="map" aria-label="OSRS region selection map"/><div className="map-note">{props.hint??(props.chunkMode?'Click an 8×8 chunk':'Click a region')} · Drag to pan · Scroll to zoom</div><div className="map-bottom"><code ref={readout}>Explore the map</code><button onClick={()=>setFine(v=>!v)} aria-pressed={fine}>{fine?'Hide':'Show'} grid</button><span>{zoom.toFixed(2)}×</span></div></div>;
 }
 

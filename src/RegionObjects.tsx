@@ -7,8 +7,8 @@ import { Icon } from './Icons';
 import {chunkId} from './core/coordinates.mjs';
 import type { Boss } from './types';
 
-export default function RegionObjects({ boss, onUse, onError, selectedRegion, selectedPlane, selectedChunks = [], selectedIds = [], selectedObjectChunks = {}, autoLoad = false, lockedArea = false, gameval }: {
-  selectedRegion?: number; selectedPlane?: number; selectedChunks?:number[]; boss: Boss; onUse: (id: string, placement: {x:number;y:number}) => void; onError: (message: string) => void; selectedIds?: string[]; selectedObjectChunks?:Record<string,number[]>; autoLoad?: boolean; lockedArea?: boolean;gameval:GamevalLookup;
+export default function RegionObjects({ boss, onUse, onError, selectedRegion, selectedRegions, selectedPlane, selectedChunks = [], selectedIds = [], selectedObjectChunks = {}, autoLoad = false, lockedArea = false, gameval }: {
+  selectedRegion?: number; selectedRegions?: number[]; selectedPlane?: number; selectedChunks?:number[]; boss: Boss; onUse: (id: string, placement: {x:number;y:number}) => void; onError: (message: string) => void; selectedIds?: string[]; selectedObjectChunks?:Record<string,number[]>; autoLoad?: boolean; lockedArea?: boolean;gameval:GamevalLookup;
 }) {
   const entrances = boss.maps.filter((m, i, all) => m.role === 'entrance' && all.findIndex(p => p.role === 'entrance' && p.x === m.x && p.y === m.y && p.plane === m.plane) === i);
   const [region, setRegion] = useState(String(selectedRegion ?? entrances[0]?.region ?? ''));
@@ -21,14 +21,15 @@ export default function RegionObjects({ boss, onUse, onError, selectedRegion, se
   const chunkCount=new Set(selectedChunks).size;
   const restricted=chunkCount>0&&!entireRegions;
   let regions:number[]=[];
-  try{regions=entranceObjectRegions(region===''?undefined:Number(region),selectedChunks);}catch{/* Search displays invalid area errors. */}
+  const areaRegions=(target:string)=>selectedRegions?.length?[...new Set([...selectedRegions,...entranceObjectRegions(undefined,selectedChunks)])].sort((a,b)=>a-b):entranceObjectRegions(target===''?undefined:Number(target),selectedChunks);
+  try{regions=areaRegions(region);}catch{/* Search displays invalid area errors. */}
   const areaLabel=regions.length?`${regions.length===1?'Region':'Regions'} ${regions.join(', ')}`:'No entrance area selected';
   const request = useRef(0);
   async function search(target = region, targetPlane = plane) {
     const version = ++request.current; setBusy(true); setError(''); setRows([]); setSearchedRegion('');
     try {
       if (target!==''&&(!/^\d+$/.test(target) || +target > 65535)) throw new Error('Enter a region ID from 0 to 65535.');
-      const targetRegions=entranceObjectRegions(target===''?undefined:Number(target),selectedChunks);
+      const targetRegions=areaRegions(target);
       if(!targetRegions.length)throw new Error('Choose an entrance region or chunks first.');
       const next = await loadRegionObjects();
       if (version !== request.current) return;
@@ -40,9 +41,9 @@ export default function RegionObjects({ boss, onUse, onError, selectedRegion, se
     const target = String(selectedRegion ?? entrances[0]?.region ?? '');
     const targetPlane = String(selectedPlane ?? entrances[0]?.plane ?? 'all');
     setRegion(target); setPlane(targetPlane); setRows([]); setSearchedRegion('');setEntireRegions(false);
-    if (autoLoad && (target||selectedChunks.length)) void search(target, targetPlane);
+    if (autoLoad && (target||selectedChunks.length||selectedRegions?.length)) void search(target, targetPlane);
     return () => { request.current++; };
-  }, [selectedRegion, selectedPlane, chunkKey, autoLoad, boss.id]);
+  }, [selectedRegion, JSON.stringify(selectedRegions), selectedPlane, chunkKey, autoLoad, boss.id]);
   const filtered = objectsInEntranceChunks(rows,selectedChunks,entireRegions).filter(r => (!onlyEntrances || r.entrance) && (!query || `${r.name} ${r.id} ${r.actions.join(' ')} ${gameval.index?gamevalMatches(gameval.index,[String(r.id)],'GAME_OBJECT').map(s=>`${s.file}.${s.name}`).join(' '):''}`.toLowerCase().includes(query.toLowerCase())));
   return <section className="region-objects"><form className="object-region-form" onSubmit={e => { e.preventDefault(); void search(); }}>{lockedArea?<div className="object-search-area"><strong>{areaLabel}</strong><span>Plane {plane}</span></div>:<><label>Region<input aria-label="Object search region" value={region} onChange={e => setRegion(e.target.value)}/></label><label>Plane<select aria-label="Object search plane" value={plane} onChange={e => setPlane(e.target.value)}><option value="all">All</option>{[0, 1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label></>}<button disabled={busy || !regions.length}><Icon name="search" size={15}/>{busy ? 'Loading…' : 'Search'}</button></form>
     {busy && <div className="object-loading" role="status"><span className="loading-spinner"/><strong>Finding nearby objects</strong><p>Loading the world-object snapshot. This may take a moment the first time.</p></div>}

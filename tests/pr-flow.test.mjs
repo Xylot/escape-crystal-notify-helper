@@ -6,6 +6,9 @@ import {validatePNG,encrypt,decrypt,readJSON} from '../worker/security.mjs';
 import {GitHub} from '../worker/github.mjs';
 import worker from '../worker/index.mjs';
 import {MemoryStore,FakeGitHub,input,change,env,png} from './pr-fixtures.mjs';
+import {readRaw,readTable} from '../src/core/plugin/read.mjs';
+import {buildChange} from '../src/core/plugin/proposal.mjs';
+import {AREAS_PATH} from '../src/core/plugin/layout.mjs';
 const submission=p=>({title:'Update test coverage',introduction:'Test introduction',images:p.evidence.panels.map(p=>({id:p.id,png:png(panelSize(p).width,panelSize(p).height)}))});
 
 test('preparation is read-only, freezes exact code changes and wiki evidence, and deduplicates previews',async()=>{
@@ -17,7 +20,7 @@ test('single PR creates only Java changes, separate evidence branch, embedded im
   const gh=new FakeGitHub(),store=new MemoryStore(),p=await prepare(input,'1',gh,store,env),r=await submit(p.id,submission(p),'1','contributor',gh,store);
   assert.equal(r.status,'complete');assert.equal(gh.prs.length,1);assert.equal(gh.prs[0].draft,false);
   assert.match(gh.prs[0].body,/raw.githubusercontent.com\/contributor\/plugin\/commit-/);assert.match(gh.prs[0].body,/oldschool.runescape.wiki/);assert.match(gh.prs[0].body,/not in-game verification/);
-  const codeTree=gh.calls.find(c=>c[0]==='tree'&&c[2]==='tree-base');assert.equal(codeTree[1].length,1);assert.match(codeTree[1][0].path,/EscapeCrystalNotifyRegion.java$/);
+  const codeTree=gh.calls.find(c=>c[0]==='tree'&&c[2]==='tree-base');assert.equal(codeTree[1].length,1);assert.equal(codeTree[1][0].path,AREAS_PATH);
   assert.ok([...gh.refs.keys()].some(k=>k.startsWith('codex/evidence-')));assert.ok(!gh.refs.has('master'));
   await submit(p.id,submission(p),'1','contributor',gh,store);assert.equal(gh.prs.length,1);
   gh.sha='a'.repeat(40);assert.equal((await prepare(input,'1',gh,store,env)).pr.number,1);
@@ -64,20 +67,24 @@ test('unavailable GitHub status never permits an unverified replacement',async()
   assert.equal(store.rows.size,1);assert.equal(gh.calls.length,mutations);
 });
 test('batch preview includes every boss, arena group, changed entrance and selected chunks',async()=>{
-  const second={...change,id:'BOSS_PR_SECOND',name:'Second boss',regions:[12938],entranceRegion:12582,entrance:{overlay:'DEPRIORITIZED_WITH_HIGHLIGHT',direction:'',plane:'',objectType:'GAME_OBJECT',ids:['58439'],chunks:[]}};
-  const data={changes:[change,second],contexts:{...input.contexts,[second.id]:{arena:{x:3200,y:8876,plane:1},entrance:{x:3176,y:2477,plane:2,region:12582}}},sources:{...input.sources,[second.id]:input.sources[change.id]}};
-  const p=await prepare(data,'1',new FakeGitHub(),new MemoryStore(),env);assert.equal(p.changes.length,2);assert.equal(p.evidence.panels.length,3);assert.equal(p.evidence.panels.find(p=>p.kind==='entrance').context.plane,2);
+  const second=buildChange(readRaw('BOSS_PR_SECOND(boss("Second boss").regions(12938), object(99999).regions(12582))'),null);
+  const data={...input,changes:[change,second],contexts:{...input.contexts,[second.id]:{arena:{x:3200,y:8876,plane:1},entrance:{x:3176,y:2477,plane:2,region:12582}}},sources:{...input.sources,[second.id]:input.sources[change.id]}};
+  const p=await prepare(data,'1',new FakeGitHub(),new MemoryStore(),env);assert.equal(p.changes.length,2);assert.equal(p.evidence.panels.length,3);assert.equal(p.evidence.panels.find(p=>p.kind==='notification').context.plane,2);
 });
 test('upstream changes require a new preview before any mutation',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore(),p=await prepare(input,'1',gh,store,env);gh.sha='a'.repeat(40);
   await assert.rejects(submit(p.id,submission(p),'1','contributor',gh,store),/Upstream changed/);assert.equal(gh.calls.length,0);
   assert.notEqual((await prepare(input,'1',gh,store,env)).id,p.id);
 });
-test('changed edited entry and unchanged source are rejected during preparation',async()=>{
-  await assert.rejects(prepare({...input,changes:[{...change,baseRaw:'stale'}]},'1',new FakeGitHub(),new MemoryStore(),env),/Conflict/);
-  const gh=new FakeGitHub(),store=new MemoryStore(),p=await prepare(input,'1',gh,store,env),r=await store.get(p.id,'1');gh.source=r.after;
-  const raw=gh.source.match(/BOSS_PR_TEST\([\s\S]*?\),/)[0].slice(0,-1);
-  await assert.rejects(prepare({...input,changes:[{...change,baseRaw:raw}]},'1',gh,new MemoryStore(),env),/no changes|Conflict/);
+test('a field that also changed upstream is a conflict, and settings already in the plugin have nothing to submit',async()=>{
+  const gh=new FakeGitHub(),base=gh.sources[AREAS_PATH];
+  const obor=readTable(base).areas.find(a=>a.id==='BOSS_OBOR');
+  const edit=buildChange({...obor,crystalLimit:3},obor);
+  const conflicted=new FakeGitHub();conflicted.sources={...gh.sources,[AREAS_PATH]:base.replace('boss("Obor").icon(ItemID.HILLGIANT_BOSS_CLUB)','boss("Obor").icon(ItemID.HILLGIANT_BOSS_CLUB).crystalLimit(4)')};
+  await assert.rejects(prepare({...input,changes:[edit]},'1',conflicted,new MemoryStore(),env),/also changed upstream/);
+  const store=new MemoryStore(),p=await prepare(input,'1',gh,store,env),record=await store.get(p.id,'1');
+  const merged=new FakeGitHub();merged.sources=record.afterFiles;
+  await assert.rejects(prepare(input,'1',merged,new MemoryStore(),env),/added to the plugin since you started/);
 });
 test('delayed forks and failed uploads resume; uncertain PR responses recover one PR',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore(),p=await prepare(input,'1',gh,store,env),payload=submission(p);gh.ready=false;
@@ -95,7 +102,7 @@ test('connected regions split into readable panels and remote selections stay se
   assert.deepEqual(regionGroups([0,1,256,65535]),[[0,1,256],[65535]]);
   const ids=Array.from({length:25},(_,i)=>((i%5)<<8)+Math.floor(i/5));const groups=regionGroups(ids);assert.equal(groups.flat().length,25);assert.ok(groups.every(g=>g.length<=16));
   assert.throws(()=>mapContext({x:0,y:0,plane:4}),/plane/);
-  assert.throws(()=>evidencePlan([change],input.contexts,{[change.id]:['https://evil.example/w/Boss']}),/OSRS Wiki/);
+  assert.throws(()=>evidencePlan([change],{[change.id]:{before:null,after:{regions:[12682]}}},input.contexts,{[change.id]:['https://evil.example/w/Boss']}),/OSRS Wiki/);
 });
 test('PNG validation rejects malformed data, incorrect dimensions, corrupted CRC and trailing content',()=>{
   const image=png(640,400);assert.ok(validatePNG(image,{width:640,height:400}));

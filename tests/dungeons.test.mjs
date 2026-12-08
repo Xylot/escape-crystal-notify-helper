@@ -5,20 +5,24 @@ import {extractDungeonCatalog,primaryDungeonMap,retainDungeonLocations} from '..
 import {resolveBossImage,createImageCache} from '../src/core/boss-images.mjs';
 import {buildLibrary} from '../src/core/library.mjs';
 import {suggestedArenaRegions} from '../src/core/encounter.mjs';
-import {applyProposal,validateProposal,PLUGIN_REPO} from '../src/core/proposal.mjs';
-import {parseJava,generateEntry} from '../src/core/java.mjs';
+import {applyProposal,buildChange,buildProposal} from '../src/core/plugin/proposal.mjs';
+import {readRaw,readTable} from '../src/core/plugin/read.mjs';
+import {validateChange} from '../src/core/plugin/validate.mjs';
+import {AREAS_PATH} from '../src/core/plugin/layout.mjs';
+import {snapshotAreas} from '../src/core/snapshot.mjs';
 import {chunkId,regionOrigin} from '../src/core/coordinates.mjs';
 import {cleanChanges,panelSize} from '../src/core/pr-evidence.mjs';
 import {cleanPresentation} from '../src/core/pr-presentation.mjs';
 import {prepare,submit} from '../worker/pr-service.mjs';
-import {MemoryStore,FakeGitHub,env,png,input as bossInput} from './pr-fixtures.mjs';
+import {MemoryStore,FakeGitHub,env,png,input as bossInput,snapshot} from './pr-fixtures.mjs';
+
 const catalogPage={title:'List of dungeons',revision:42,text:'Intro [[Dungeon]].\n== Asgarnia ==\n* [[Taverley Dungeon|Taverley]] ([[Asgarnia]])\n* [[Dwarven_Mine]]\n== Other ==\n* [[Taverley Dungeon]]\n* [[Missing-map cave]]\n{{Navbox|list=[[Unrelated place]]}}'};
-const dungeon={id:'DUNGEON_TEST_CAVE',name:'Test cave',regionType:'DUNGEONS',deathType:'UNSAFE',regions:[12682],baseRaw:null};
-const source=(await import('./pr-fixtures.mjs')).snapshot.source;
-const proposal=changes=>({version:1,repository:PLUGIN_REPO,baseCommit:'a'.repeat(40),changes});
-const makeInput=changes=>({changes,contexts:Object.fromEntries(changes.map(c=>[c.id,{arena:{x:3179,y:8876,plane:0}}])),sources:Object.fromEntries(changes.map(c=>[c.id,['https://oldschool.runescape.wiki/w/Taverley_Dungeon']]))});
+const dungeon=buildChange(readRaw('DUNGEON_TEST_CAVE(dungeon("Test cave").regions(12682))'),null);
+const source=snapshot.sources[AREAS_PATH];
+const proposal=changes=>buildProposal({baseCommit:'a'.repeat(40),changes});
+const makeInput=changes=>({...bossInput,changes,contexts:Object.fromEntries(changes.map(c=>[c.id,{arena:{x:3179,y:8876,plane:0}}])),sources:Object.fromEntries(changes.map(c=>[c.id,['https://oldschool.runescape.wiki/w/Taverley_Dungeon']]))});
 test('dungeon catalog uses actual article targets, geographic headings and unique list entries',()=>{
- const catalog=extractDungeonCatalog(Parser,catalogPage);assert.equal(catalog.revision,42);assert.deepEqual(catalog.dungeons.map(d=>d.name),['Dwarven Mine','Missing-map cave','Taverley Dungeon']);assert.equal(catalog.dungeons[2].area,'Asgarnia');assert.equal(catalog.dungeons[0].regionType,'DUNGEONS');assert.throws(()=>extractDungeonCatalog(Parser,{...catalogPage,text:'No list.'}));
+ const catalog=extractDungeonCatalog(Parser,catalogPage);assert.equal(catalog.revision,42);assert.deepEqual(catalog.dungeons.map(d=>d.name),['Dwarven Mine','Missing-map cave','Taverley Dungeon']);assert.equal(catalog.dungeons[2].wikiArea,'Asgarnia');assert.equal(catalog.dungeons[0].type,'DUNGEON');assert.throws(()=>extractDungeonCatalog(Parser,{...catalogPage,text:'No list.'}));
 });
 test('dungeon images use infobox maps and first map variants, never scenic pictures or entrance icons',()=>{
  const text='[[File:Dungeon map link icon.png]] {{Infobox Location|image=[[File:Scenic.png]]|map2=[[File:Second.png]]|map1=[[File:First.png]]}}';
@@ -36,27 +40,34 @@ test('dungeon maps have an isolated cache, with deduplication and stale-image fa
 });
 test('known dungeon aliases reconcile to existing entries without changing boss support',()=>{
  const candidate=extractDungeonCatalog(Parser,{...catalogPage,text:'== Asgarnia ==\n* [[Asgarnian Ice Dungeon]]'}).dungeons[0];
- const entry=parseJava(source).entries.find(e=>e.id==='DUNGEON_ASGARNIAN_ICE_CAVES');const rows=buildLibrary([candidate],[],[entry],{});assert.equal(rows.length,1);assert.equal(rows[0].id,entry.id);assert.equal(rows[0].wikiTitle,candidate.wikiTitle);assert.equal(rows[0].raw,entry.raw);
- const shared=buildLibrary([{...candidate,id:'DUNGEON_SHARED',name:'Shared',wikiTitle:'Shared'}],[],[{...entry,id:'BOSS_SHARED',name:'Shared',wikiTitle:'Shared',regionType:'BOSSES'}],{}).find(r=>r.id==='DUNGEON_SHARED');assert.equal(shared.raw,null);assert.equal(shared.supportedBy[0].id,'BOSS_SHARED');
+ const entry=snapshotAreas(snapshot).find(e=>e.id==='DUNGEON_ASGARNIAN_ICE_CAVES');const rows=buildLibrary([candidate],[],[entry],{});assert.equal(rows.length,1);assert.equal(rows[0].id,entry.id);assert.equal(rows[0].wikiTitle,candidate.wikiTitle);assert.equal(rows[0].entry.raw,entry.raw);
+ const shared=buildLibrary([{...candidate,id:'DUNGEON_SHARED',name:'Shared',wikiTitle:'Shared'}],[],[{...entry,id:'BOSS_SHARED',name:'Shared',type:'BOSS'}],{}).find(r=>r.id==='DUNGEON_SHARED');assert.equal(shared.entry,null);assert.equal(shared.supportedBy[0].id,'BOSS_SHARED');
 });
 test('new dungeons require explicit coverage, even when wiki coordinates look like a cave',()=>{
- assert.deepEqual(suggestedArenaRegions({...dungeon,raw:null,regions:[],maps:[{role:'location',title:'Test cave',region:12682}],optionalArgs:[]}),[]);
+ assert.deepEqual(suggestedArenaRegions({id:dungeon.id,type:'DUNGEON',name:'Test cave',entry:null,regions:[],maps:[{role:'location',title:'Test cave',region:12682}],optionalArgs:[]}),[]);
 });
-test('dungeon Java uses the region-only and list constructors, preserving unrelated source',()=>{
- const p=regionOrigin(12682),change={...dungeon,chunks:[chunkId(p.x,p.y)]};const after=applyProposal(source,proposal([change]));const parsed=parseJava(after);const added=parsed.entries.find(e=>e.id===change.id);assert.equal(added.regionType,'DUNGEONS');assert.deepEqual(added.optionalArgs,[`List.of(${change.chunks[0]})`]);assert.doesNotMatch(added.raw,/Entrance|null/);for(const e of parseJava(source).entries)assert.equal(parsed.entries.find(n=>n.id===e.id).raw,e.raw);
- const existing=parseJava(source).entries.find(e=>e.id==='DUNGEON_TAVERLEY');assert.ok(existing);const updated={...existing,baseRaw:existing.raw,regions:[...existing.regions,12682]};assert.match(applyProposal(source,proposal([updated])),/DUNGEON_TAVERLEY/);assert.equal(parseJava(applyProposal(source,proposal([updated]))).entries.find(e=>e.id===existing.id).deathType,existing.deathType);
+test('dungeon Java uses the dungeon factory with chunks, preserving unrelated source',()=>{
+ const p=regionOrigin(12682),chunk=chunkId(p.x,p.y),change=buildChange(readRaw(`DUNGEON_TEST_CAVE(dungeon("Test cave").regions(12682).warnsInChunks(${chunk}))`),null);
+ const after=applyProposal(source,proposal([change])).files[AREAS_PATH],added=readTable(after).areas.find(e=>e.id===change.id);
+ assert.equal(added.type,'DUNGEON');assert.deepEqual(added.warnChunks,[chunk]);assert.equal(added.entrance,null);assert.match(added.raw,/^DUNGEON_TEST_CAVE\(dungeon\("Test cave"\)\.regions\(12682\)\.warnsInChunks\(\d+\)\)$/);
+ for(const e of readTable(source).areas)assert.equal(readTable(after).areas.find(a=>a.id===e.id).raw,e.raw);
+ const existing=snapshotAreas(snapshot).find(e=>e.id==='DUNGEON_TAVERLEY');const updated=buildChange({...existing,regions:[...existing.regions,12682]},existing);
+ const edited=readTable(applyProposal(source,proposal([updated])).files[AREAS_PATH]).areas.find(e=>e.id===existing.id);assert.ok(edited.regions.includes(12682));assert.equal(edited.deathType,existing.deathType);
 });
-test('dungeon proposals reject entrances, category mismatches and invalid chunk coverage',()=>{
- for(const patch of [{entrance:{}},{entranceOverlay:'DEPRIORITIZED_WITH_HIGHLIGHT'},{regionType:'BOSSES'},{id:'BOSS_TEST_CAVE'},{chunks:[1]}])assert.throws(()=>validateProposal(proposal([{...dungeon,...patch}])));
- assert.throws(()=>generateEntry({...dungeon,entrance:{}}));assert.throws(()=>cleanPresentation([dungeon],{[dungeon.id]:{images:['123']}}));assert.equal(cleanChanges([dungeon])[0].regionType,'DUNGEONS');
+test('dungeon proposals reject entrances, type mismatches and model references',()=>{
+ assert.throws(()=>validateChange(buildChange({...readRaw('DUNGEON_TEST_CAVE(dungeon("Test cave").regions(12682))'),entrance:readRaw('X(boss("x"), object(1))').entrance},null)),/dungeons don’t have entrances/);
+ assert.throws(()=>validateChange({...dungeon,id:'BOSS_TEST_CAVE'}),/must start with DUNGEON_/);
+ assert.throws(()=>validateChange({...dungeon,type:'BOSS'}));
+ assert.throws(()=>cleanPresentation([dungeon],{[dungeon.id]:{images:['123']}}),/don’t have entrance model references/);
+ assert.equal(cleanChanges([dungeon])[0].type,'DUNGEON');
 });
 test('single dungeon PR has coverage screenshots, wiki links, correct title and no entrance settings',async()=>{
  const gh=new FakeGitHub(),store=new MemoryStore(),preview=await prepare(makeInput([dungeon]),'1',gh,store,env);
- assert.equal(preview.title,'feat(dungeon): add Test cave');assert.match(preview.introduction,/Test cave/);assert.equal(preview.evidence.panels.length,1);assert.equal(preview.evidence.panels[0].label,'Dungeon coverage');assert.doesNotMatch(preview.body,/Entrance:|Arena regions|model references/);assert.match(preview.body,/Dungeon regions/);assert.match(preview.body,/Taverley_Dungeon/);
- const submitted=await submit(preview.id,{title:preview.title,introduction:preview.introduction,images:preview.evidence.panels.map(p=>({id:p.id,png:png(panelSize(p).width,panelSize(p).height)}))},'1','contributor',gh,store);assert.equal(submitted.status,'complete');assert.match(gh.prs[0].body,/raw.githubusercontent.com/);assert.doesNotMatch(gh.prs[0].body,/Entrance:/);
+ assert.equal(preview.title,'feat(dungeon): add Test cave');assert.match(preview.introduction,/Test cave/);assert.equal(preview.evidence.panels.length,1);assert.equal(preview.evidence.panels[0].label,'Dungeon coverage');assert.doesNotMatch(preview.body,/Entrance|Side panel icon/);assert.match(preview.body,/- Regions: 12682/);assert.match(preview.body,/Taverley_Dungeon/);
+ const submitted=await submit(preview.id,{title:preview.title,introduction:preview.introduction,images:preview.evidence.panels.map(p=>({id:p.id,png:png(panelSize(p).width,panelSize(p).height)}))},'1','contributor',gh,store);assert.equal(submitted.status,'complete');assert.match(gh.prs[0].body,/raw.githubusercontent.com/);assert.doesNotMatch(gh.prs[0].body,/Entrance/);
 });
 test('mixed dungeon and boss PRs preserve each category',async()=>{
- const preview=await prepare(makeInput([dungeon,...bossInput.changes]),'1',new FakeGitHub(),new MemoryStore(),env);assert.match(preview.title,/feat\(encounter\)/);assert.match(preview.patch,/RegionType.DUNGEONS/);assert.match(preview.patch,/RegionType.BOSSES/);assert.equal(preview.evidence.panels.length,2);
+ const preview=await prepare(makeInput([dungeon,...bossInput.changes]),'1',new FakeGitHub(),new MemoryStore(),env);assert.match(preview.title,/feat\(encounter\)/);assert.match(preview.patch,/dungeon\("Test cave"\)/);assert.match(preview.patch,/boss\("PR test"\)/);assert.equal(preview.evidence.panels.length,2);
 });
 
 test('refresh retains location enrichment while advancing dungeon catalog metadata',()=>{
