@@ -176,3 +176,19 @@ test('support changes immediately when plugin source changes and missing maps st
   const library=buildLibrary(bosses,[],entries,{});assert.ok(library.some(b=>b.name==='Unknown boss'&&!b.maps.length));
   assert.equal(library.find(b=>b.name==='Ahrim the Blighted').entry,null);
 });
+
+test('area IDs join apostrophes to their word, and saved work moves to the new ID',async()=>{
+  const {areaId}=await import('../src/core/plugin/types.mjs');
+  const {migrateAreaIds}=await import('../src/core/migrations/area-ids.mjs');
+  assert.equal(areaId("Jormungand's Prison",'DUNGEON'),'DUNGEON_JORMUNGANDS_PRISON');
+  assert.equal(areaId('Giants’ Den','DUNGEON'),'DUNGEON_GIANTS_DEN');
+  assert.equal(areaId('Kalphite Cave','DUNGEON'),'DUNGEON_KALPHITE_CAVE');
+  const old={id:'DUNGEON_JORMUNGAND_S_PRISON',type:'DUNGEON',name:"Jormungand's Prison"};
+  const kept={id:'BOSS_CUSTOM_S_ID',type:'BOSS',name:'Renamed boss'};
+  const result=migrateAreaIds({drafts:{[old.id]:old,[kept.id]:kept},imports:[old],snapshot:{dungeons:[old],candidates:[kept]}});
+  assert.deepEqual(Object.keys(result.drafts).sort(),['BOSS_CUSTOM_S_ID','DUNGEON_JORMUNGANDS_PRISON']);
+  assert.equal(result.drafts.DUNGEON_JORMUNGANDS_PRISON.id,'DUNGEON_JORMUNGANDS_PRISON');
+  assert.equal(result.imports[0].id,'DUNGEON_JORMUNGANDS_PRISON');
+  assert.equal(result.snapshot.dungeons[0].id,'DUNGEON_JORMUNGANDS_PRISON');
+  assert.equal(result.snapshot.candidates[0].id,'BOSS_CUSTOM_S_ID');
+});

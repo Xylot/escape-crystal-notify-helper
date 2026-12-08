@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseTransports,entranceDestinations,alreadyOffered} from '../src/core/transports.mjs';
+import {parseTransports,entranceDestinations,alreadyOffered,entrancesInto} from '../src/core/transports.mjs';
 
 const TSV=`# Origin\tDestination\tmenuOption menuTarget objectID\tSkills\tItems\tQuests\tVarbits\tVarPlayers\tDuration\tDisplay info
 # Twilight Temple lift to the Ruins of Tapoyauik\t\t\t\t\t\t\t\t\t
@@ -44,4 +44,22 @@ test('a destination inside an offered outline or region is already offered',()=>
   assert.equal(alreadyOffered(lift,[{...outline,plane:1}]),false);
   assert.equal(alreadyOffered(lift,[{region:6550,plane:null}]),true);
   assert.equal(alreadyOffered(lift,[{region:6551,plane:0}]),false);
+});
+
+test('transports into the area become entrance suggestions outside its regions',()=>{
+  const rows=parseTransports(`2465 4010 0\t2461 10417 0\tEnter Cave 37433\t\t\t\t\t\t\t
+2461 10417 0\t2465 4010 0\tExit Steps 37411\t\t\t\t\t\t\t
+2470 10420 0\t2471 10420 0\tOpen Door 1234\t\t\t\t\t\t\t
+`);
+  const prison=9890; // 2461, 10417
+  const [cave,...rest]=entrancesInto(rows,{regions:[prison]});
+  assert.equal(rest.length,0);
+  assert.equal(cave.role,'entrance');
+  assert.deepEqual([cave.x,cave.y,cave.plane,cave.region],[2465,4010,0,9790]);
+  assert.deepEqual(cave.entranceObjects,[{id:'37433',name:'Cave',x:2465,y:4010}]);
+  assert.deepEqual(cave.notificationChunks,[(308<<11)|501]);
+  // The object dump places the object itself, a tile or two from where the player stands.
+  const data={regions:{9790:{locs:[{id:37433,x:2464,y:4012,level:0}]}},types:{37433:{name:'Cave entrance'}}};
+  const [placed]=entrancesInto(rows,{regions:[prison],data});
+  assert.deepEqual(placed.entranceObjects,[{id:'37433',name:'Cave entrance',x:2464,y:4012}]);
 });

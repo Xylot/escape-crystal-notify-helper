@@ -28,7 +28,13 @@ export const isMinigame = value => typeOf(value) === 'MINIGAME';
 export const coverageOnly = value => !authorsEntrance(value);
 
 /** A new enum ID from a display name. Existing IDs are never regenerated. */
+// Apostrophes join their word, as in the plugin's DUNGEON_GIANTS_DEN.
 export function areaId(name, type = 'BOSS') {
+  const prefix = areaType(type)?.prefix ?? 'BOSS_';
+  return prefix + name.normalize('NFKD').replace(/['‘’`]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
+}
+/** The ID the helper gave a name before apostrophes joined their word, such as DUNGEON_JORMUNGAND_S_PRISON. */
+export function legacyAreaId(name, type = 'BOSS') {
   const prefix = areaType(type)?.prefix ?? 'BOSS_';
   return prefix + name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toUpperCase();
 }

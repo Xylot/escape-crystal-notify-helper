@@ -38,6 +38,24 @@ test('a chunk the layout draws where the world map has nothing is moved', async 
   }
 });
 
+test('a chunk the world map draws on another floor keeps its place on that floor', async () => {
+  // The Wolf Den: floor 0 of its own map, floor 1 of the world map.
+  const floors = async url => {
+    const [, map, plane] = url.match(/rendered\/(-?\d+)\/2\/(\d)_/);
+    if (map === '20') return room;
+    return plane === '1' ? room : black;
+  };
+  const [checked] = await markMovedLocations([pin], floors);
+  assert.equal(checked.moved, undefined);
+  assert.equal(checked.plane, 1);
+  assert.equal(checked.tiles.plane, 1);
+  assert.equal(pin.plane, 0);
+  // A room the world map draws on no floor is still moved.
+  const [moved] = await markMovedLocations([pin], loader({'20': room, '-1': black}));
+  assert.equal(moved.moved, true);
+  assert.equal(moved.plane, 0);
+});
+
 test('a blocked world-map request after the layout loaded is the wiki’s 404 page', async () => {
   const blocked = Object.assign(new Error('Failed to fetch'), {blocked: true});
   const [checked] = await markMovedLocations([pin], async url => { if (url.includes('/-1/')) throw blocked; return room; });
