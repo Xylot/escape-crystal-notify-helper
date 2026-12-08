@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import {regionId,regionTileUrl,chunkId,wikiRegionTileUrl} from './core/coordinates.mjs';
+import {regionId,chunkId,squareTileUrls} from './core/coordinates.mjs';
 import {paintGrid} from './core/map-grid.mjs';
 import {sparseMapBounds} from './core/map-framing.mjs';
 import type {Location} from './types';
@@ -42,7 +42,7 @@ export function RegionMap(props:Props){
   element.addEventListener('keydown',manualNavigation,{capture:true});
   const options={tileSize:256,minNativeZoom:2,maxNativeZoom:2,noWrap:true,keepBuffer:2,updateWhenZooming:false,bounds:L.latLngBounds([0,0],[16384,16384])};
   const images=new MapTiles({...options,pane:'tilePane'});
-  images.createTile=(coords,done)=>{const tile=document.createElement('div');tile.dataset.region=String((coords.x<<8)|(-coords.y-1));const img=document.createElement('img'),color=document.createElement('img');for(const element of [img,color]){element.alt='';element.style.cssText='position:absolute;inset:0;width:256px;height:256px;max-width:none;';tile.appendChild(element);}const id=Number(tile.dataset.region),s=latest.current,epoch=framing.current.epoch;const settled=(available:boolean)=>{if(epoch===framing.current.epoch){framing.current.tiles.set(id,available);fitSparseTerrain();}done(undefined,tile);};img.onload=()=>settled(true);img.onerror=()=>{tile.style.visibility='hidden';settled(false);};const url=s.tileSource?wikiRegionTileUrl(id,s.tileSource,s.plane):regionTileUrl(id,s.plane);img.src=url;color.src=url;shadeTerrain(tile,s);return tile;};
+  images.createTile=(coords,done)=>{const tile=document.createElement('div');tile.dataset.region=String((coords.x<<8)|(-coords.y-1));const img=document.createElement('img'),color=document.createElement('img');for(const element of [img,color]){element.alt='';element.style.cssText='position:absolute;inset:0;width:256px;height:256px;max-width:none;';tile.appendChild(element);}const id=Number(tile.dataset.region),s=latest.current,epoch=framing.current.epoch;const settled=(available:boolean)=>{if(epoch===framing.current.epoch){framing.current.tiles.set(id,available);fitSparseTerrain();}done(undefined,tile);};const urls=squareTileUrls(id,s.tileSource,s.plane);let attempt=0;const show=(url:string)=>{img.src=url;color.src=url;};img.onload=()=>settled(true);img.onerror=()=>{if(++attempt<urls.length){show(urls[attempt]);return;}tile.style.visibility='hidden';settled(false);};show(urls[0]);shadeTerrain(tile,s);return tile;};
   images.addTo(m);imagery.current=images;
   let worker:Worker|null=null,sequence=0;const jobs=new Map<number,{tile:HTMLCanvasElement;state:any;done:L.DoneCallback}>();
   const fallback=()=>{worker?.terminate();worker=null;setWorkerMode(false);for(const job of jobs.values()){paintGrid(job.tile.getContext('2d'),job.state);job.done(undefined,job.tile);}jobs.clear();};

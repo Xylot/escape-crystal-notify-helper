@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {chunkOrigin,regionOrigin,regionId,regionTileUrl,wikiRegionTileUrl} from './core/coordinates.mjs';
+import {chunkOrigin,regionOrigin,regionId,squareTileUrls} from './core/coordinates.mjs';
 import type {Location} from './types';
 import {MoidThumbnail} from './EntrancePortraits';
 
@@ -16,16 +16,17 @@ function MapPreview({choice}:{choice:EntranceMapChoice}){
   for(let x=Math.max(0,Math.floor(left/64));x<=Math.min(255,Math.floor((left+width)/64));x++)for(let y=Math.max(0,Math.floor((top-height)/64));y<=Math.min(255,Math.floor(top/64));y++){
     const id=regionId(x*64,y*64),plane=location.plane??0;
     if(width*height>64*64*64&&!regions.includes(id))continue;
-    tiles.push({id,x:x*64-left,y:top-(y+1)*64,url:location.tiles?wikiRegionTileUrl(id,location.tiles,plane):regionTileUrl(id,plane)});
+    tiles.push({id,x:x*64-left,y:top-(y+1)*64,urls:squareTileUrls(id,location.tiles,plane)});
   }
-  const [failed,setFailed]=useState<string[]>([]);
+  const [attempts,setAttempts]=useState<Record<number,number>>({});
+  const attempt=(id:number)=>attempts[id]??0;
   return <div className="entrance-choice-preview">
     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {tiles.map(tile=><image key={tile.url} href={tile.url} x={tile.x} y={tile.y} width={64} height={64} onError={()=>setFailed(old=>old.includes(tile.url)?old:[...old,tile.url])}/>)}
+      {tiles.filter(tile=>attempt(tile.id)<tile.urls.length).map(tile=><image key={tile.urls[attempt(tile.id)]} href={tile.urls[attempt(tile.id)]} x={tile.x} y={tile.y} width={64} height={64} onError={()=>setAttempts(old=>({...old,[tile.id]:(old[tile.id]??0)+1}))}/>)}
       {points.map((p,i)=><rect key={i} x={p.x-left} y={top-p.y-size} width={size} height={size} className="entrance-choice-chunk" vectorEffect="non-scaling-stroke"/>)}
       {location.notificationChunks&&(location.entranceObjects??[location]).map((point,i)=><circle key={i} cx={point.x-left} cy={top-point.y} r={width/65} className="entrance-choice-pin" vectorEffect="non-scaling-stroke"/>)}
     </svg>
-    {tiles.length>0&&tiles.every(tile=>failed.includes(tile.url))&&<span className="entrance-choice-unavailable">Map image unavailable</span>}
+    {tiles.length>0&&tiles.every(tile=>attempt(tile.id)>=tile.urls.length)&&<span className="entrance-choice-unavailable">Map image unavailable</span>}
   </div>;
 }
 

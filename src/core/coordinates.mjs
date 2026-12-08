@@ -42,6 +42,20 @@ export function wikiRegionTileUrl(id,source,plane=source.plane){
   const version=currentMapVersion&&currentMapVersion>source.version?currentMapVersion:source.version;
   return `https://maps.runescape.wiki/osrs/versions/${version}/tiles/rendered/${source.mapId}/2/${plane}_${x/64}_${y/64}.png`;
 }
+// The wiki draws some areas on their own maps as well as on the world map
+// (mapId -1). Those maps agree on the area itself but not on what surrounds
+// it, so a square would look different depending on which area opened it.
+// Every view therefore tries the world map first and falls back to the
+// location's own map only where the world map has no image.
+/** Tile sources for a square, in the order to try them. */
+export function squareTileSources(source){
+  if(!source)return [];
+  return source.mapId===-1?[source]:[{...source,mapId:-1},source];
+}
+/** Image URLs for a square, in the order to try them; Explv when there's no wiki source. */
+export function squareTileUrls(id,source,plane=source?.plane??0){
+  return source?squareTileSources(source).map(s=>wikiRegionTileUrl(id,s,plane)):[regionTileUrl(id,plane)];
+}
 export function parseIds(text, kind = 'region') {
   if (!text.trim()) return [];
   const max = kind === 'region' ? 65535 : 4194303;
