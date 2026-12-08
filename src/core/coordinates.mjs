@@ -42,15 +42,15 @@ export function wikiRegionTileUrl(id,source,plane=source.plane){
   const version=currentMapVersion&&currentMapVersion>source.version?currentMapVersion:source.version;
   return `https://maps.runescape.wiki/osrs/versions/${version}/tiles/rendered/${source.mapId}/2/${plane}_${x/64}_${y/64}.png`;
 }
-// The wiki draws some areas on their own maps as well as on the world map
-// (mapId -1). Those maps agree on the area itself but not on what surrounds
-// it, so a square would look different depending on which area opened it.
-// Every view therefore tries the world map first and falls back to the
-// location's own map only where the world map has no image.
-/** Tile sources for a square, in the order to try them. */
+// Map squares always come from the wiki's world map (mapId -1): it draws
+// every map square at its real game coordinates. The wiki's other maps, such
+// as Taverley Underground (mapId 20), follow the game's world-map layouts,
+// which move whole sections to fit a dungeon on one map. The Ice Queen's
+// Lair's grey room is in region 11675 in game but drawn in 11420 there, so
+// an image from those maps can show terrain that isn't in the square at all.
+/** Tile sources for a square, in the order to try them: only the world map. */
 export function squareTileSources(source){
-  if(!source)return [];
-  return source.mapId===-1?[source]:[{...source,mapId:-1},source];
+  return source?[{...source,mapId:-1}]:[];
 }
 /** Image URLs for a square, in the order to try them; Explv when there's no wiki source. */
 export function squareTileUrls(id,source,plane=source?.plane??0){

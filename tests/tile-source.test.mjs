@@ -41,12 +41,11 @@ test('wiki tile URLs use the newest map version known, never an older one', asyn
   await assert.rejects(fetchWikiMapVersion(async () => ({parse: {text: 'no map'}})), /didn’t return a map version/);
 });
 
-test('a square tries the world map before a location’s own map, so every area shows the same image', async () => {
+test('squares always come from the world map, never a layout that moves sections', async () => {
   const {squareTileUrls} = await import('../src/core/coordinates.mjs');
-  // White Wolf Mountain Caves and the Ice Queen's Lair share region 11419; the wiki draws the lair on map 20 too.
+  // Taverley Underground (map 20) draws the Ice Queen's Lair's grey room in 11420; in game it's in 11675.
   const own = {version: '2026-11-25_a', mapId: 20, plane: 0};
-  assert.deepEqual(squareTileUrls(11419, own).map(url => url.match(/rendered\/(-?\d+)\//)[1]), ['-1', '20']);
-  assert.deepEqual(squareTileUrls(11419, {...own, mapId: -1}).length, 1);
-  assert.equal(squareTileUrls(11419, own)[0], squareTileUrls(11419, {...own, mapId: -1})[0]);
+  assert.deepEqual(squareTileUrls(11420, own).map(url => url.match(/rendered\/(-?\d+)\//)[1]), ['-1']);
+  assert.deepEqual(squareTileUrls(11420, own), squareTileUrls(11420, {...own, mapId: -1}));
   assert.match(squareTileUrls(11419, undefined, 0)[0], /Explv/);
 });

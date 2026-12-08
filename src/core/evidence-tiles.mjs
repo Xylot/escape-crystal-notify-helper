@@ -3,7 +3,7 @@ import { mapContext } from './pr-evidence.mjs';
 
 export async function evidenceTile(region, value, proxy, fetcher=fetch) {
   const context=mapContext(value);
-  // The same order the editor's maps use: the world map, then the location's own map.
+  // The same source the editor's maps use: the world map (see squareTileSources).
   const contexts=context.tiles?squareTileSources(context.tiles).map(tiles=>({...context,tiles})):[context];
   const urlFor=c=>c.tiles?wikiRegionTileUrl(region,c.tiles,c.plane):regionTileUrl(region,c.plane);
   async function image(response) {

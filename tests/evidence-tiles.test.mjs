@@ -18,11 +18,10 @@ test('invalid images and failures leave evidence incomplete with a retryable err
   await assert.rejects(evidenceTile(12682,context,async()=>new Response('',{status:403}),async()=>new Response('<html/>',{headers:{'Content-Type':'text/html'}})),/Browser: Invalid map image type.*Backend: HTTP 403/);
   await assert.rejects(evidenceTile(12682,{...context,tiles:{version:'../invalid',mapId:-1}},()=>response()),/Invalid map version/);
 });
-test('evidence uses the world map first and the location’s own map where the world map has no image',async()=>{
+test('evidence comes from the world map even when the location is on another layout',async()=>{
   const own={...context,tiles:{version:'2026-11-25_a',mapId:20}},tried=[];
-  const blob=await evidenceTile(11419,own,()=>{throw Error('Unexpected proxy');},async url=>{
-    tried.push(url.match(/rendered\/(-?\d+)\//)[1]);
-    return tried.length===1?new Response('',{status:404,headers:{'Content-Type':'text/html'}}):response();
-  });
-  assert.deepEqual(tried,['-1','20']);assert.equal(blob.size,3);
+  await assert.rejects(evidenceTile(11420,own,async(region,map)=>{tried.push(`proxy ${map.tiles.mapId}`);return new Response('',{status:404});},async url=>{
+    tried.push(url.match(/rendered\/(-?\d+)\//)[1]);return new Response('',{status:404,headers:{'Content-Type':'text/html'}});
+  }),/could not be downloaded/);
+  assert.deepEqual(tried,['-1','proxy -1']);
 });
