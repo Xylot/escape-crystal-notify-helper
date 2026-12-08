@@ -28,8 +28,7 @@ catch (error) {
   if (!error.pluginFormat) throw error;
   // Not a network problem: the plugin changed in a way this helper can't read.
   console.error(`::error::The helper can't read plugin commit ${sha}: ${error.message}`);
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, 'plugin_incompatible=true
-');
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, 'plugin_incompatible=true\n');
   process.exit(2);
 }
 const warnings = [...plugin.problems];
