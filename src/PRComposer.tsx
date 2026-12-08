@@ -46,7 +46,12 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
       setBusy('Checking the latest plugin source…');
       const result=await prJSON('/prepare',{...input,presentation,proposalVersion:PROPOSAL_VERSION,schemaHash:SCHEMA_HASH});if(!mounted.current)return;
       setPreview(result);setTitle(result.title);setIntroduction(result.introduction);remember(signature,result);
-      if(!result.pr){const next=await renderEvidence(result.evidence.panels,value=>{if(mounted.current)setBusy(value);});if(mounted.current)setImages(next);}
+      if(!result.pr){
+        // An update reuses the screenshots that haven't changed and renders only the rest.
+        const reused:Record<string,string>=result.reused??{};
+        const next=await renderEvidence(result.evidence.panels.filter((p:any)=>!reused[p.id]),value=>{if(mounted.current)setBusy(value);});
+        if(mounted.current)setImages(result.evidence.panels.map((p:any)=>reused[p.id]?{id:p.id,url:reused[p.id],png:''}:next.find(image=>image.id===p.id)).filter(Boolean) as EvidenceImage[]);
+      }
     }catch(e){handleError(e);}finally{if(mounted.current)setBusy('');}
   }
   async function create(){
@@ -54,7 +59,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
     setBusy('Starting your submission…');setError('');
     const poll=window.setInterval(()=>prJSON(`/submissions/${preview.id}`).then(r=>{if(mounted.current){setBusy(statusText[r.status]||'Working…');if(r.pr){setPreview(r);remember(signature,r);}}}).catch(()=>{}),2000);
     try{
-      const result=await prJSON(`/submissions/${preview.id}/submit`,{title,introduction,images:images.map(({id,png})=>({id,png}))});
+      const result=await prJSON(`/submissions/${preview.id}/submit`,{title,introduction,images:images.filter(image=>image.png).map(({id,png})=>({id,png}))});
       if(mounted.current){setPreview(result);remember(signature,result);if(result.status==='working')setError('This submission is still running. Use Check status before retrying.');}
     }catch(e){handleError(e);}finally{clearInterval(poll);if(mounted.current)setBusy('');}
   }
@@ -76,6 +81,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
         <label className="field">Introduction<textarea rows={3} value={introduction} maxLength={6000} disabled={!!busy} onChange={e=>setIntroduction(e.target.value)}/></label>
       </>}
       <h3>Area changes</h3><div className="pr-summary">{(preview.warnings??[]).map((w:string)=><p className="warning" key={w}>{w}</p>)}{preview.changes.map((c:any)=><EncounterSummary key={c.id} change={c} preview={preview} images={images}/>)}</div>
+      {!complete&&preview.updatePR&&Object.keys(preview.reused??{}).length>0&&<p className="muted">{Object.keys(preview.reused).length} of {preview.evidence.panels.length} screenshots are unchanged since pull request #{preview.updatePR.number}, so only the rest were rendered.</p>}
       {!complete&&images.length!==preview.evidence.panels.length&&!busy&&<p className="export-issue">Screenshots are incomplete. Refresh the preview to retry before submitting.</p>}
       <details className="review-code"><summary>Code changes</summary><div className="pr-diff">{reviewDiff(preview.patch).map((file:any)=><section key={file.path}><h4>{file.path}</h4><pre>{file.changes.map((line:any,index:number)=><span className={`diff-${line.kind}`} key={index}><span className="diff-line-number">{line.line}</span>{line.kind==="added"?"+":"−"} {line.text}</span>)}</pre></section>)}</div></details>
       <details className="review-code"><summary>Generated PR description</summary><pre>{preview.body.replace(preview.introduction,introduction)}</pre></details>

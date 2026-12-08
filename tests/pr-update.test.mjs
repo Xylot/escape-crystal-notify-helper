@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepare,submit} from '../worker/pr-service.mjs';
 import {FakeGitHub,MemoryStore,input,env,png} from './pr-fixtures.mjs';
-import {panelSize} from '../src/core/pr-evidence.mjs';
+import {panelSize,RENDER_VERSION} from '../src/core/pr-evidence.mjs';
 import {stableJSON} from '../src/core/pr-evidence.mjs';
 import {digest} from '../worker/security.mjs';
-const payload=p=>({title:p.title,introduction:p.introduction,images:p.evidence.panels.map(panel=>({id:panel.id,png:png(panelSize(panel).width,panelSize(panel).height)}))});
+const payload=p=>({title:p.title,introduction:p.introduction,images:p.evidence.panels.filter(panel=>!p.reused?.[panel.id]).map(panel=>({id:panel.id,png:png(panelSize(panel).width,panelSize(panel).height)}))});
 const revised=()=>({...input,changes:input.changes.map(c=>({...c,fields:{...c.fields,name:'Updated encounter'}}))});
 test('previews from an older generator are regenerated while keeping the open PR target',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore();
@@ -40,6 +40,41 @@ test('updating one encounter retains the other encounters in a batch',async()=>{
   const next=await prepare(revised(),'1',gh,store,env);
   assert.deepEqual(next.changes.map(c=>c.id).sort(),[other.id,input.changes[0].id].sort());
   assert.match(next.patch,/BOSS_PR_OTHER/);assert.ok(next.evidence.panels.some(p=>p.bossId===other.id));
+});
+test('an update renders and uploads only the screenshots that changed',async()=>{
+  const gh=new FakeGitHub(),store=new MemoryStore(),other={...input.changes[0],id:'BOSS_PR_OTHER',fields:{...input.changes[0].fields,name:'Other',regions:[12683]}};
+  const batch={...input,changes:[...input.changes,other],contexts:{...input.contexts,[other.id]:input.contexts[input.changes[0].id]},sources:{...input.sources,[other.id]:input.sources[input.changes[0].id]}};
+  const first=await prepare(batch,'1',gh,store,env);await submit(first.id,payload(first),'1','contributor',gh,store);
+  const old=await store.get(first.id,'1');
+  const next=await prepare(revised(),'1',gh,store,env);
+  const otherPanels=next.evidence.panels.filter(p=>p.bossId===other.id),changedPanels=next.evidence.panels.filter(p=>p.bossId!==other.id);
+  assert.ok(otherPanels.length&&changedPanels.length);
+  assert.deepEqual(Object.keys(next.reused).sort(),otherPanels.map(p=>p.id).sort());
+  for(const panel of otherPanels)assert.equal(next.reused[panel.id],`https://raw.githubusercontent.com/contributor/plugin/${old.evidenceCommit}/${panel.id}.png`);
+  // Sending every screenshot is refused: the reused ones aren't expected.
+  const all={...payload(next),images:next.evidence.panels.map(panel=>({id:panel.id,png:png(panelSize(panel).width,panelSize(panel).height)}))};
+  await assert.rejects(submit(next.id,all,'1','contributor',gh,store),/Generate every screenshot/);
+  const blobsBefore=gh.calls.filter(c=>c[0]==='blob'&&c[3]==='base64').length;
+  await submit(next.id,payload(next),'1','contributor',gh,store);
+  assert.equal(gh.calls.filter(c=>c[0]==='blob'&&c[3]==='base64').length-blobsBefore,changedPanels.length);
+  const saved=await store.get(next.id,'1');
+  for(const panel of otherPanels)assert.equal(saved.imageBlobs[panel.id],old.imageBlobs[panel.id]);
+  const evidenceTree=gh.calls.filter(c=>c[0]==='tree').at(-2)[1];
+  assert.equal(evidenceTree.filter(e=>e.path.endsWith('.png')).length,next.evidence.panels.length);
+});
+test('screenshots from an older renderer or without their evidence branch are rendered again',async()=>{
+  const gh=new FakeGitHub(),store=new MemoryStore(),id=input.changes[0].id;
+  const first=await prepare(input,'1',gh,store,env);await submit(first.id,payload(first),'1','contributor',gh,store);
+  const old=await store.get(first.id,'1');
+  // Another source changes the preview but not what its screenshots show.
+  const withSource=page=>({...input,sources:{[id]:[...input.sources[id],`https://oldschool.runescape.wiki/w/${page}`]}});
+  const same=await prepare(withSource('One'),'1',gh,store,env);
+  assert.deepEqual(Object.keys(same.reused).sort(),same.evidence.panels.map(p=>p.id).sort());
+  old.renderVersion=0;await store.save(old);
+  assert.deepEqual((await prepare(withSource('Two'),'1',gh,store,env)).reused,{});
+  old.renderVersion=RENDER_VERSION;await store.save(old);
+  gh.ready=false;
+  assert.deepEqual((await prepare(withSource('Three'),'1',gh,store,env)).reused,{});
 });
 test('changed branches are rejected; closed PRs and other owners do not become update targets',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore();
