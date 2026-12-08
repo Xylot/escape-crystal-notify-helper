@@ -68,8 +68,26 @@ export function extractWiki(Parser, page) {
         source:wikiUrl(page.title), title:page.title, revision:page.revision, verified:false });
     }
   }
+  const musicTracks = imageMapMusic(root);
   const links = [...new Set(root.querySelectorAll('link').map(t => String(t.target ?? t.name ?? '').replaceAll('_',' ')).filter(t=>t && !t.includes(':') && !t.startsWith('#')))];
-  return { title:page.title, revision:page.revision, maps, links, warnings };
+  return { title:page.title, revision:page.revision, maps, links, warnings, musicTracks };
+}
+// When an infobox's map is a plain image there are no outlines to offer, but its
+// music tracks' pages outline where each track unlocks: offer those instead.
+function imageMapMusic(root) {
+  const tracks = [];
+  for (const token of root.querySelectorAll('template')) {
+    if (!normalized(token.name).startsWith('infobox')) continue;
+    const args = Object.fromEntries(token.getAllArgs().map(arg=>[arg.name.trim().toLowerCase(),String(arg.lastChild)]));
+    const mapKeys = Object.keys(args).filter(k=>/^map\d*$/.test(k));
+    if (!mapKeys.some(k=>/\[\[(?:File|Image):/i.test(args[k]))) continue;
+    for (const key of Object.keys(args).filter(k=>/^music\d*$/.test(k)))
+      for (const match of args[key].matchAll(/\[\[([^\]|#]+)/g)) {
+        const title = match[1].replaceAll('_',' ').trim();
+        if (title && !title.includes(':')) tracks.push(title);
+      }
+  }
+  return [...new Set(tracks)];
 }
 export async function importWiki(Parser, title, knownLocations = [], followLinks = true) {
   async function read(title){
@@ -82,6 +100,13 @@ export async function importWiki(Parser, title, knownLocations = [], followLinks
     return result;
   }
   const result = await read(title);
+  for (const track of (result.musicTracks ?? []).slice(0,3)) {
+    try {
+      const music = await read(track), outlines = music.maps.filter(m=>m.outline);
+      if (!outlines.length) { result.warnings.push(`The music track ${track} has no unlock outlines.`); continue; }
+      result.maps.push(...outlines.map(m=>({...m,role:'location',music:true,caption:`Where the music track ${track} plays · it may cover more than ${result.title}`})));
+    } catch (error) { result.warnings.push(`Could not inspect the music track ${track}: ${error.message}`); }
+  }
   // Bounded follow-up: surface other links for the user instead of crawling the wiki.
   const locations = [...new Set([...knownLocations,...(followLinks?result.links:[]).filter(t => /cave|lair|dungeon|chamber|island|conch/i.test(t))])].filter(t=>t!==result.title).slice(0,4);
   for (const linked of locations) {

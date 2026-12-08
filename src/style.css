@@ -1247,6 +1247,10 @@ summary {
   padding: 8px;
   font-size: var(--text-control)
 }
+.location-choice .add-location {
+  white-space: nowrap;
+  flex: none
+}
 .plane-control {
   color: var(--muted);
   font-size: var(--text-meta);
