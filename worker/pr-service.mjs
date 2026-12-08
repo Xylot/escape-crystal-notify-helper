@@ -75,7 +75,7 @@ export async function prepare(input,owner,gh,store,env){
     if(old.repo!==repo||old.branch!==branch||old.changes.some(c=>!c.action)||!old.changes.some(c=>selected.has(c.id)))continue;
     await refreshPR(old,gh,store);
     if(old.pr.state!=='open'||old.pr.merged)continue;
-    const headBranch=old.update?.headBranch??`codex/encounters-${old.id}`;
+    const headBranch=old.update?.headBranch??submissionBranches(old).code;
     const head=await gh.branchHead(old.fork,headBranch);
     // Several saved revisions can refer to one PR; use the one at its current head.
     const candidate={old,headBranch,head,matched:head===old.codeCommit};
@@ -109,9 +109,15 @@ export async function prepare(input,owner,gh,store,env){
   const fingerprint=await digest(revision+base.sha+(update?.head??'')+submitted.map(r=>r.id).sort().join(',')),existing=await store.byFingerprint(owner,fingerprint);
   if(existing)return publicRecord(await refreshPR(existing,gh,store));
   const names=Object.fromEntries(Object.entries(states).map(([id,pair])=>[id,stateName(pair)]));
-  const record={id:crypto.randomUUID(),owner,revision,fingerprint,repo,branch,base,afterFiles,changes,states,warnings:applied.warnings.map(w=>w.message),evidence,presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation,names),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
+  const record={id:crypto.randomUUID(),branchPrefix:BRANCH_PREFIX,owner,revision,fingerprint,repo,branch,base,afterFiles,changes,states,warnings:applied.warnings.map(w=>w.message),evidence,presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation,names),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
   return publicRecord(await store.create(record));
 }
+
+// Branches in the contributor's fork. Each submission records its prefix, so one
+// prepared before the prefix changed keeps the branches it may already have.
+export const BRANCH_PREFIX='crystal/';
+const LEGACY_BRANCH_PREFIX='codex/';
+export const submissionBranches=r=>{const prefix=r.branchPrefix??LEGACY_BRANCH_PREFIX;return {code:`${prefix}encounters-${r.id}`,evidence:`${prefix}evidence-${r.id}`};};
 
 export async function submit(id,input,owner,login,gh,store){
   let r=await store.get(id,owner);if(!r)throw new HttpError(404,'Preview not found. Prepare your PR again.');
@@ -132,7 +138,7 @@ export async function submit(id,input,owner,login,gh,store){
       if(head!==r.update.head&&head!==r.codeCommit)throw new HttpError(409,'The PR branch changed since preview. Prepare a fresh preview before updating.');
     }
     // Reconcile uncertain PR responses before rejecting a now-stale upstream preview.
-    if(r.fork&&!r.update){const found=await gh.findPR(r.repo,`${login}:codex/encounters-${r.id}`,r.branch);if(found){r.pr=prReference(found);await save(prStatus(r.pr));return publicRecord(r);}}
+    if(r.fork&&!r.update){const found=await gh.findPR(r.repo,`${login}:${submissionBranches(r).code}`,r.branch);if(found){r.pr=prReference(found);await save(prStatus(r.pr));return publicRecord(r);}}
     const blocking=(await submittedRecords(owner,r.revision,gh,store)).find(other=>other.id!==r.id&&!canReplace(other.pr)&&other.pr.number!==r.update?.pr.number);
     if(blocking)throw new HttpError(409,`Pull request #${blocking.pr.number} is ${blocking.pr.merged?'merged':'open'} for this draft revision. Refresh the preview to view it.`);
     if(!r.update){
@@ -166,7 +172,7 @@ export async function submit(id,input,owner,login,gh,store){
       entries.push({path:'manifest.json',mode:'100644',type:'blob',sha:manifest.sha});
       const tree=await gh.tree(r.fork,entries);r.evidenceCommit=(await gh.commit(r.fork,tree.sha,[],`Map evidence for ${r.title}`)).sha;await store.save(r);
     }
-    await gh.ensureRef(r.fork,`codex/evidence-${r.id}`,r.evidenceCommit);
+    await gh.ensureRef(r.fork,submissionBranches(r).evidence,r.evidenceCommit);
     await save('committing-code');
     if(!r.afterFiles||!r.base.sources)throw new HttpError(409,'This preview was made by an older helper. Prepare the pull request again.');
     if(!r.codeCommit){const entries=[];for(const [path,text] of Object.entries(r.afterFiles)){if(text===r.base.sources[path])continue;const blob=await gh.blob(r.fork,text);entries.push({path,mode:'100644',type:'blob',sha:blob.sha});}const tree=await gh.tree(r.fork,entries,r.base.tree);r.codeCommit=(await gh.commit(r.fork,tree.sha,r.update?[...new Set([r.update.head,r.base.sha])]:[r.base.sha],r.title)).sha;await store.save(r);}
@@ -178,9 +184,9 @@ export async function submit(id,input,owner,login,gh,store){
       const pr=await gh.updatePR(r.repo,r.update.pr.number,{title:r.title,body:publicRecord(r).body});
       r.pr=prReference(pr);await save(prStatus(r.pr));return publicRecord(r);
     }
-    await gh.ensureRef(r.fork,`codex/encounters-${r.id}`,r.codeCommit);
+    await gh.ensureRef(r.fork,submissionBranches(r).code,r.codeCommit);
     await save('creating-pr');
-    const head=`${login}:codex/encounters-${r.id}`;
+    const head=`${login}:${submissionBranches(r).code}`;
     let pr=await gh.findPR(r.repo,head,r.branch);
     if(!pr){try{pr=await gh.createPR(r.repo,{title:r.title,body:publicRecord(r).body,head,base:r.branch,draft:false});}catch(e){pr=await gh.findPR(r.repo,head,r.branch);if(!pr)throw e;}}
     r.pr=prReference(pr);await save(prStatus(r.pr));return publicRecord(r);

@@ -26,7 +26,7 @@ test('changed encounter updates the same PR with a descendant commit; repeated s
   const result=await submit(next.id,payload(next),'1','contributor',gh,store);
   assert.equal(result.pr.number,created.pr.number);assert.equal(gh.prs.length,1);
   const old=await store.get(first.id,'1'),saved=await store.get(next.id,'1');
-  assert.equal(gh.refs.get(`codex/encounters-${first.id}`),saved.codeCommit);
+  assert.equal(gh.refs.get(`crystal/encounters-${first.id}`),saved.codeCommit);
   assert.ok(gh.calls.some(c=>c[0]==='commit'&&c[1].includes(old.codeCommit)));
   assert.match(gh.prs[0].body,/Updated encounter/);
   await submit(next.id,payload(next),'1','contributor',gh,store);
@@ -46,7 +46,7 @@ test('changed branches are rejected; closed PRs and other owners do not become u
   const first=await prepare(input,'1',gh,store,env);await submit(first.id,payload(first),'1','contributor',gh,store);
   const next=await prepare(revised(),'1',gh,store,env);
   assert.equal((await prepare(revised(),'2',gh,store,env)).updatePR,null);
-  gh.refs.set(`codex/encounters-${first.id}`,'manual-change');
+  gh.refs.set(`crystal/encounters-${first.id}`,'manual-change');
   await assert.rejects(submit(next.id,payload(next),'1','contributor',gh,store),/branch changed/);
   assert.equal(gh.calls.filter(c=>c[0]==='update-pr').length,0);
   gh.prs[0].state='closed';
@@ -61,4 +61,15 @@ test('lost update response retries the same commit and PR',async()=>{
   const commit=(await store.get(next.id,'1')).codeCommit;
   const result=await submit(next.id,payload(next),'1','contributor',gh,store);
   assert.equal(result.pr.number,1);assert.equal(gh.prs.length,1);assert.equal((await store.get(next.id,'1')).codeCommit,commit);
+});
+test('new submissions use crystal/ branches; one prepared before the prefix changed keeps codex/',async()=>{
+  const gh=new FakeGitHub(),store=new MemoryStore();
+  const fresh=await prepare(input,'1',gh,store,env);await submit(fresh.id,payload(fresh),'1','contributor',gh,store);
+  assert.ok(gh.refs.has(`crystal/encounters-${fresh.id}`));assert.ok(gh.refs.has(`crystal/evidence-${fresh.id}`));
+  const legacyGh=new FakeGitHub(),legacyStore=new MemoryStore();
+  const legacy=await prepare(input,'1',legacyGh,legacyStore,env);
+  delete legacyStore.rows.get(legacy.id).branchPrefix;
+  await submit(legacy.id,payload(legacy),'1','contributor',legacyGh,legacyStore);
+  assert.ok(legacyGh.refs.has(`codex/encounters-${legacy.id}`));assert.ok(!legacyGh.refs.has(`crystal/encounters-${legacy.id}`));
+  assert.match(legacyGh.prs[0].head??JSON.stringify(legacyGh.calls.filter(c=>c[0]==='create-pr')),/codex\/encounters-/);
 });

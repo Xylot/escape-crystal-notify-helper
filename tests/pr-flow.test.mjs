@@ -21,7 +21,7 @@ test('single PR creates only Java changes, separate evidence branch, embedded im
   assert.equal(r.status,'complete');assert.equal(gh.prs.length,1);assert.equal(gh.prs[0].draft,false);
   assert.match(gh.prs[0].body,/raw.githubusercontent.com\/contributor\/plugin\/commit-/);assert.match(gh.prs[0].body,/oldschool.runescape.wiki/);assert.match(gh.prs[0].body,/not in-game verification/);
   const codeTree=gh.calls.find(c=>c[0]==='tree'&&c[2]==='tree-base');assert.equal(codeTree[1].length,1);assert.equal(codeTree[1][0].path,AREAS_PATH);
-  assert.ok([...gh.refs.keys()].some(k=>k.startsWith('codex/evidence-')));assert.ok(!gh.refs.has('master'));
+  assert.ok([...gh.refs.keys()].some(k=>k.startsWith('crystal/evidence-')));assert.ok(!gh.refs.has('master'));
   await submit(p.id,submission(p),'1','contributor',gh,store);assert.equal(gh.prs.length,1);
   gh.sha='a'.repeat(40);assert.equal((await prepare(input,'1',gh,store,env)).pr.number,1);
 });
