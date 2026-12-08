@@ -67,18 +67,43 @@ export async function markMovedLocations(locations, loadPixels) {
     const tiles = location.tiles;
     if (!tiles || tiles.mapId === -1 || !Number.isInteger(tiles.mapId)) return location;
     const plane = location.plane ?? tiles.plane ?? 0;
+    // A layout can also draw a section on another floor than the world map
+    // does: the Wolf Den is on floor 0 of its own map but floor 1 of the world map.
+    let worldPlane = plane;
     for (const [x, y] of layoutPoints(location)) {
-      const region = regionId(x, y);
+      const region = regionId(x, y), box = chunkBox(x, y);
       // The layout tile first: it comes from the same server, so once it has
       // loaded, a blocked request for the world tile is the wiki's 404 page.
-      let layout, world;
+      let layout;
       try { layout = await loadPixels(wikiRegionTileUrl(region, tiles, plane)); } catch { continue; }
       if (!layout) continue;
-      try { world = await loadPixels(wikiRegionTileUrl(region, {...tiles, mapId: -1}, plane)); }
-      catch (error) { if (!error?.blocked) continue; world = null; }
-      const share = chunkDifference(layout, world, chunkBox(x, y));
-      if (share !== null && share > MOVED_SHARE) return {...location, moved: true};
+      const share = await worldDifference(loadPixels, layout, region, tiles, worldPlane, box);
+      if (share === undefined || share === null || share <= MOVED_SHARE) continue;
+      // Only the first mismatch may change the floor; later chunks must agree with it.
+      if (worldPlane === plane) {
+        const floor = await otherFloor(loadPixels, layout, region, tiles, plane, box);
+        if (floor !== null) { worldPlane = floor; continue; }
+      }
+      return {...location, moved: true};
     }
-    return location;
+    return worldPlane === plane ? location : {...location, plane: worldPlane, tiles: {...tiles, plane: worldPlane}};
   }));
+}
+
+/** The layout chunk's difference from the world map on a floor; undefined when it can't be told. */
+async function worldDifference(loadPixels, layout, region, tiles, plane, box) {
+  let world;
+  try { world = await loadPixels(wikiRegionTileUrl(region, {...tiles, mapId: -1}, plane)); }
+  catch (error) { if (!error?.blocked) return undefined; world = null; }
+  return chunkDifference(layout, world, box);
+}
+
+/** The world map floor that draws the layout's chunk the same, if one does. */
+async function otherFloor(loadPixels, layout, region, tiles, plane, box) {
+  for (const floor of [0, 1, 2, 3]) {
+    if (floor === plane) continue;
+    const share = await worldDifference(loadPixels, layout, region, tiles, floor, box);
+    if (share !== undefined && share !== null && share <= MOVED_SHARE) return floor;
+  }
+  return null;
 }
