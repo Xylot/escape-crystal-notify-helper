@@ -1,8 +1,9 @@
 import {useState} from 'react';
 import {chunkOrigin, regionId, regionTileUrl, wikiRegionTileUrl} from './core/coordinates.mjs';
+import {areaTileSource} from './core/tile-source.mjs';
 import type {Location} from './types';
 
-type Props = {regions:number[]; chunks?:number[]; locations:Location[]; context?:Location; label:string};
+type Props = {regions:number[]; chunks?:number[]; locations:Location[]; context?:Location; label:string; areaLocations?:Location[]};
 
 function MapSquare({region,chunks,url,plane}:{region:number;chunks:number[]|undefined;url:string;plane:number}) {
   const [failed,setFailed]=useState(false);
@@ -21,7 +22,7 @@ function MapSquare({region,chunks,url,plane}:{region:number;chunks:number[]|unde
   </figure>;
 }
 
-export default function OverviewMapSquares({regions,chunks,locations,context,label}:Props) {
+export default function OverviewMapSquares({regions,chunks,locations,context,label,areaLocations=locations}:Props) {
   const [planeOverride,setPlaneOverride]=useState<number|null>(null);
   const unique=[...new Set(regions)];
   const plane=planeOverride??context?.plane??locations.find(location=>unique.includes(location.region))?.plane??0;
@@ -29,8 +30,8 @@ export default function OverviewMapSquares({regions,chunks,locations,context,lab
   return <div className="overview-map-squares" role="group" aria-label={`${label} map squares`}>
     <div className="overview-map-toolbar"><span>{unique.length} {unique.length===1?'map square':'map squares'}{chunks?.length?' · Highlighted chunks are included':''}</span><label>Preview plane <select aria-label={`${label} preview plane`} value={plane} onChange={event=>setPlaneOverride(Number(event.target.value))}>{[0,1,2,3].map(value=><option key={value} value={value}>{value}</option>)}</select></label></div>
     <div className="overview-map-gallery">{unique.map(region=>{
-      const location=locations.find(location=>location.region===region&&location.tiles&&(location.plane===plane||location.plane===null));
-      const source=location?.tiles??context?.tiles;
+      // The square's own location first, then the saved map, then the area's wiki map.
+      const source=areaTileSource(locations,{region,plane,context})??areaTileSource(areaLocations);
       const url=source?wikiRegionTileUrl(region,source,plane):regionTileUrl(region,plane);
       return <MapSquare key={`${region}:${url}`} region={region} chunks={chunks} plane={plane} url={url}/>;
     })}</div>

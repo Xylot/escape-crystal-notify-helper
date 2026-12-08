@@ -1,5 +1,6 @@
 import {AREAS_PATH, FORMAT} from './plugin/layout.mjs';
 import {readTable} from './plugin/read.mjs';
+import {newestMapVersion} from './wiki-map-version.mjs';
 
 // Snapshot v2 carries the plugin's sources as fetched, plus the wiki catalog.
 // Area models are read from the sources when loaded, so the snapshot never
@@ -8,7 +9,7 @@ import {readTable} from './plugin/read.mjs';
 export const SNAPSHOT_VERSION = 2;
 /** @type {import('../types').Snapshot} */
 export const EMPTY_SNAPSHOT = {version: SNAPSHOT_VERSION, format: FORMAT, generatedAt: null, pluginFetchedAt: null, wikiFetchedAt: null,
-  baseCommit: null, sources: {}, candidates: [], dungeons: [], warnings: []};
+  baseCommit: null, sources: {}, candidates: [], dungeons: [], warnings: [], wikiMapVersion: null};
 
 const timestamp = value => Number.isFinite(Date.parse(value ?? '')) ? Date.parse(value) : 0;
 export const pluginFetchedAt = snapshot => snapshot.pluginFetchedAt ?? snapshot.generatedAt ?? null;
@@ -30,5 +31,6 @@ export function mergeSnapshots(published, saved) {
   const plugin = savedPlugin && timestamp(pluginFetchedAt(saved)) > timestamp(pluginFetchedAt(published)) ? saved : published;
   const wiki = saved.catalog && timestamp(wikiFetchedAt(saved)) > timestamp(wikiFetchedAt(published)) ? saved : published;
   return {...published, version: SNAPSHOT_VERSION, format: FORMAT, baseCommit: plugin.baseCommit, sources: plugin.sources, pluginFetchedAt: pluginFetchedAt(plugin),
-    candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, wikiFetchedAt: wikiFetchedAt(wiki)};
+    candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, wikiFetchedAt: wikiFetchedAt(wiki),
+    wikiMapVersion: newestMapVersion(published.wikiMapVersion, saved.wikiMapVersion)};
 }

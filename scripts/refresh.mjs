@@ -6,6 +6,7 @@ import {fetchBossCatalog, reconcileCatalog} from '../src/core/catalog.mjs';
 import {latestCommit, fetchPluginSources} from '../src/core/plugin/fetch.mjs';
 import {FORMAT} from '../src/core/plugin/layout.mjs';
 import {SNAPSHOT_VERSION} from '../src/core/snapshot.mjs';
+import {fetchWikiMapVersion} from '../src/core/wiki-map-version.mjs';
 
 // Refreshes public/data/snapshot.json from the plugin and the OSRS Wiki.
 // A plugin the helper can't read fails this script, so CI shows it instead of
@@ -46,7 +47,10 @@ for (const boss of candidates.filter(b => b.wikiTitle === 'Shellbane gryphon' ||
   catch (error) { boss.warnings.push(`Location refresh failed: ${error.message}`); }
 }
 const now = new Date().toISOString();
-const snapshot = {version: SNAPSHOT_VERSION, format: FORMAT, generatedAt: now, pluginFetchedAt: now, wikiFetchedAt: now, baseCommit: sha, sources: plugin.sources,
+let wikiMapVersion = old.wikiMapVersion ?? null;
+try { wikiMapVersion = await fetchWikiMapVersion(async url => (await get(url)).json()); }
+catch (error) { warnings.push(`Kept the previous wiki map version: ${error.message}`); }
+const snapshot = {version: SNAPSHOT_VERSION, wikiMapVersion, format: FORMAT, generatedAt: now, pluginFetchedAt: now, wikiFetchedAt: now, baseCommit: sha, sources: plugin.sources,
   candidates, dungeons, warnings, catalog: {source: catalog.source, revision: catalog.revision, count: candidates.length, fetchedAt: now}};
 await mkdir('public/data', {recursive: true});
 await writeFile('public/data/snapshot.json', JSON.stringify(snapshot, null, 2) + '\n');

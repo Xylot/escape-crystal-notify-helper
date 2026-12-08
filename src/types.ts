@@ -41,6 +41,8 @@ export type Snapshot = {
   version:number; format?:string; generatedAt:string|null; pluginFetchedAt?:string|null; wikiFetchedAt?:string|null;
   baseCommit:string|null; sources:Record<string,string>; candidates:Boss[]; dungeons?:Boss[]; warnings:string[];
   catalog?:{source:string;revision:number;count:number;fetchedAt:string};
+  /** The wiki's current rendered map version; older versions are deleted. */
+  wikiMapVersion?:string|null;
 };
 
 export type EvidenceContexts = Record<string, { arena?: Location; entrance?: Location; entranceImage?: string|null }>;

@@ -27,10 +27,20 @@ export function regionTileUrl(id, plane = 0) {
   // https://github.com/Explv/explv.github.io/blob/master/js/model/Position.js
   return `https://raw.githubusercontent.com/Explv/osrs_map_tiles/master/${plane}/8/${x / 64 - 15}/${y / 64 - 19}.png`;
 }
+// The wiki deletes old map versions, so a location's stored version goes stale.
+// Tile URLs use the newest version the editor knows of (see wiki-map-version.mjs).
+let currentMapVersion=null;
+/** Records a wiki map version the editor has seen; only a newer one replaces it. */
+export function noteWikiMapVersion(version){
+  if(typeof version==='string'&&/^\d{4}-\d{2}-\d{2}_[A-Za-z0-9]+$/.test(version)&&(!currentMapVersion||version>currentMapVersion))currentMapVersion=version;
+  return currentMapVersion;
+}
+export const knownWikiMapVersion=()=>currentMapVersion;
 export function wikiRegionTileUrl(id,source,plane=source.plane){
   if(!/^[A-Za-z0-9_-]+$/.test(source.version)||!Number.isInteger(source.mapId)||!Number.isInteger(plane)||plane<0||plane>3)throw new Error('Invalid wiki tile source.');
   const {x,y}=regionOrigin(id);
-  return `https://maps.runescape.wiki/osrs/versions/${source.version}/tiles/rendered/${source.mapId}/2/${plane}_${x/64}_${y/64}.png`;
+  const version=currentMapVersion&&currentMapVersion>source.version?currentMapVersion:source.version;
+  return `https://maps.runescape.wiki/osrs/versions/${version}/tiles/rendered/${source.mapId}/2/${plane}_${x/64}_${y/64}.png`;
 }
 export function parseIds(text, kind = 'region') {
   if (!text.trim()) return [];

@@ -5,6 +5,7 @@ import {draftLayout,chunkRegion} from './core/drafts.mjs';
 import {emptyEntrance} from './core/plugin/read.mjs';
 import {approachChange,toggleApproachRegion,entranceArenaFallback} from './core/entrance-area.mjs';
 import {regionOrigin} from './core/coordinates.mjs';
+import {areaTileSource} from './core/tile-source.mjs';
 import type {Boss,Draft,Location} from './types';
 
 type Brush='regions'|'warn'|'found';
@@ -62,7 +63,7 @@ export default function EntranceMap({boss,draft,update,onError,onLoad,loading,co
       {layout==='inside'&&<span className="pane-note">The entrance is inside the area, so the area’s regions are shown. Mark the chunks it stands in.</span>}
       <label className="plane-control">Floor <select aria-label="Map floor" value={shownPlane} onChange={event=>setPlane(Number(event.target.value))}>{[0,1,2,3].map(p=><option key={p}>{p}</option>)}</select></label>
     </div>
-    {selected?<RegionMap tileSource={selected.tiles} selected={shownRegions} existing={layout==='inside'?[]:draft.regions} locations={selected.entranceObjects?.length?selected.entranceObjects.map(object=>({...selected,x:object.x,y:object.y,pinX:object.x,pinY:object.y})):[selected]} center={center} plane={shownPlane}
+    {selected?<RegionMap tileSource={selected.tiles??areaTileSource(boss.maps)} selected={shownRegions} existing={layout==='inside'?[]:draft.regions} locations={selected.entranceObjects?.length?selected.entranceObjects.map(object=>({...selected,x:object.x,y:object.y,pinX:object.x,pinY:object.y})):[selected]} center={center} plane={shownPlane}
       chunks={warn} marked={found} markTone="found" chunkMode={brush!=='regions'} hint={brushes.find(b=>b.value===brush)?.hint}
       onChunkToggle={toggleChunk}
       onToggle={region=>{if(layout==='inside'){onError('This entrance is inside the area. Choose another layout to give it regions of its own.');return;}if(draft.regions.includes(region)){onError(`Region ${region} is part of the area. The way in uses regions outside it.`);return;}update(toggleApproachRegion(draft,region));}}/>
