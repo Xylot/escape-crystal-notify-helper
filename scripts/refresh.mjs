@@ -12,9 +12,16 @@ import {fetchWikiMapVersion} from '../src/core/wiki-map-version.mjs';
 // A plugin the helper can't read fails this script, so CI shows it instead of
 // publishing a snapshot that silently stops matching the plugin.
 
-const headers = {'User-Agent': 'EscapeCrystalContentEditor/0.2', ...(process.env.GH_TOKEN ? {Authorization: `Bearer ${process.env.GH_TOKEN}`} : {})};
+// The GitHub token goes to GitHub only. Other sites shouldn't see it, and the
+// wiki's API rejects any request with an Authorization header it didn't issue.
+const GITHUB_HOSTS = new Set(['api.github.com', 'raw.githubusercontent.com']);
+function headersFor(url) {
+  const headers = {'User-Agent': 'EscapeCrystalContentEditor/0.2'};
+  if (process.env.GH_TOKEN && GITHUB_HOSTS.has(new URL(url).hostname)) headers.Authorization = `Bearer ${process.env.GH_TOKEN}`;
+  return headers;
+}
 async function get(url) {
-  const r = await fetch(url, {headers, signal: AbortSignal.timeout(30000)});
+  const r = await fetch(url, {headers: headersFor(url), signal: AbortSignal.timeout(30000)});
   if (!r.ok) { const e = new Error(`${url}: HTTP ${r.status}`); e.status = r.status; throw e; }
   return r;
 }

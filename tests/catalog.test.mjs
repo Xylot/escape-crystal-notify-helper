@@ -9,14 +9,14 @@ import {snapshotAreas} from '../src/core/snapshot.mjs';
 const areaOf=(raw,extra={})=>({...readRaw(raw),...extra});
 const page=text=>({text,title:'Boss',revision:123});
 
-test('bundled snapshot exposes The Fractured Archive as a raid needing coverage',async()=>{
+// The daily refresh rewrites this snapshot, so check only what doesn't change
+// with the plugin: whether the raid has an entry yet depends on the refresh date.
+test('bundled snapshot exposes The Fractured Archive as a raid',async()=>{
   const snapshot=JSON.parse(await readFile(new URL('../public/data/snapshot.json',import.meta.url),'utf8'));
   const raid=buildLibrary(snapshot.candidates,[],snapshotAreas(snapshot),{}).find(b=>b.wikiTitle==='The Fractured Archive');
   assert.ok(raid);
   assert.equal(raid.type,'RAID');
   assert.ok(raid.categories.includes('Raids'));
-  assert.equal(raid.entry,null);
-  assert.deepEqual(raid.supportedBy,[]);
 });
 
 test('cached catalog matching gives the same rows as a fresh build and reuses unchanged rows',()=>{
