@@ -115,4 +115,9 @@ export function stableJSON(value) {
   return JSON.stringify(value);
 }
 
+// Bump when src/pr-screenshots.ts draws panels differently, so updates don't reuse old pictures.
+export const RENDER_VERSION = 1;
+/** Everything a screenshot shows: two panels with the same look render the same picture. */
+export function panelLook(panel) { return stableJSON({...panel, id: undefined, bossId: undefined}); }
+
 export function panelSize(panel) { const scale=panel.renderScale===2?2:1;return { width: Math.max(640, panel.columns * 256 + 32)*scale, height: (panel.rows * 256 + 144 + Math.ceil(panel.chunks.length / 10) * 18)*scale }; }
