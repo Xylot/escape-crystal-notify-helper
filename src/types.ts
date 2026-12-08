@@ -1,4 +1,4 @@
-export type Location = { entranceObjects?:{id:string;name?:string;x:number;y:number}[]; notificationChunks?:number[]; x:number; y:number; region:number; plane:number|null; mapId:string|null; role:string; caption:string; source:string; title:string; revision:number|null; verified:boolean;outline?:[number,number][][];pinX?:number;pinY?:number;icon?:string|null;mtype?:string|null;zoom?:number|null;markerSource?:string;tiles?:{version:string;mapId:number;plane:number} };
+export type Location = { entranceObjects?:{id:string;name?:string;x:number;y:number}[]; notificationChunks?:number[]; x:number; y:number; region:number; plane:number|null; mapId:string|null; role:string; caption:string; source:string; title:string; revision:number|null; verified:boolean;outline?:[number,number][][];pinX?:number;pinY?:number;icon?:string|null;mtype?:string|null;zoom?:number|null;markerSource?:string;tiles?:{version:string;mapId:number;plane:number};/** Drawn away from its real position on a wiki layout map; see core/layout-check.mjs. */moved?:boolean };
 
 export type AreaType = 'BOSS'|'RAID'|'DUNGEON'|'MINIGAME';
 export type DeathType = 'ALL_HARDCORE'|'GROUP_HARDCORE_ONLY'|'SAFE';
@@ -33,7 +33,7 @@ export type Draft = AreaFields & {
 /** A library row: a wiki encounter, a plugin area, or both. */
 export type Boss = {
   id:string; type:AreaType; name:string; wikiTitle:string; entry:Area|null; regions:number[];
-  maps:Location[]; warnings:string[]; links:string[]; categories?:string[]; locationTitles?:string[];
+  maps:Location[]; /** Wiki locations drawn away from their real position, kept out of maps. */movedMaps?:Location[]; warnings:string[]; links:string[]; categories?:string[]; locationTitles?:string[];
   supportedBy?:{id:string;name:string}[]; supportKnown?:boolean; wikiArea?:string; raidTitle?:string;
   catalogRevision?:number; catalogSource?:string; locationsLoaded?:boolean;
 };

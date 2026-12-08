@@ -19,6 +19,8 @@ import {draftFromArea,newDraft,freshDraft,mergeDraft,unchanged,draftProposal,exp
 import {migrateWorkspace} from './core/migrations/drafts-v1.mjs';
 import {guidedSteps} from './core/questions.mjs';
 import {importWiki,extractWiki,wikiTitle} from './core/wiki.mjs';
+import {markMovedLocations} from './core/layout-check.mjs';
+import {tilePixels} from './tile-pixels';
 import {latestCommit,fetchPluginSources} from './core/plugin/fetch.mjs';
 import {applyProposal,SCHEMA_HASH} from './core/plugin/proposal.mjs';
 import {loadExportOptions} from './useExportOptions';
@@ -37,6 +39,7 @@ function saveFile(name:string,text:string,type='text/plain'){const url=URL.creat
 /** A wiki import saved by the previous helper, as a library row. */
 function legacyImport(row:any):Boss{const {raw:_raw,regionType,optionalArgs:_args,deathType:_death,...rest}=row;return {...rest,type:LEGACY_TYPES[regionType]??typeOf(row),entry:null,regions:rest.regions??[],maps:rest.maps??[],links:rest.links??[],warnings:rest.warnings??[]};}
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
+const movedNote=(n:number)=>n?` ${n===1?'One more location is':`${n} more locations are`} drawn away from ${n===1?'its':'their'} real position on the wiki’s map, so the editor leaves ${n===1?'it':'them'} out; Sources lists ${n===1?'it':'them'}.`:'';
 
 export default function App() {
   const editGuard=useRef<EditNavigationGuard>(null);
@@ -164,8 +167,9 @@ export default function App() {
   });}
   async function loadLocations(target:Boss|undefined=boss){if(!target)return;await run(`Loading ${target.name} locations`,async()=>{
     const result=await importWiki(await loadParser(),target.wikiTitle,target.locationTitles??[],!coverageOnly(target));
-    const next={...target,maps:result.maps,links:result.links,warnings:result.warnings,locationsLoaded:true};
-    setImports(v=>[...v.filter(b=>b.id!==target.id),next]);setNotice(`Found ${plural(result.maps.length,'location')} for ${target.name}.`);
+    const maps=await markMovedLocations(result.maps,tilePixels),moved=maps.filter((m:Location)=>m.moved).length;
+    const next={...target,maps,links:result.links,warnings:result.warnings,locationsLoaded:true};
+    setImports(v=>[...v.filter(b=>b.id!==target.id),next]);setNotice(`Found ${plural(maps.length-moved,'location')} for ${target.name}.${movedNote(moved)}`);
   });}
   async function doImport(){await run('Reading the wiki',async()=>{
     const title=wikiTitle(input),excluded=encounterExclusion({name:title});if(excluded)throw new Error(`${title} doesn’t need its own area: ${excluded}`);
@@ -174,9 +178,10 @@ export default function App() {
     const resolved=encounterExclusion({name:result.title});if(resolved)throw new Error(`${result.title} doesn’t need its own area: ${resolved}`);
     const existing=bosses.find(b=>b.type===importKind&&(b.wikiTitle.toLowerCase()===result.title.toLowerCase()||b.name.toLowerCase()===result.title.toLowerCase()));
     const collection=areaType(importKind)?.collection;
-    const next:Boss={id:existing?.id??areaId(result.title,importKind),type:importKind,entry:null,categories:existing?.categories??(importKind==='BOSS'?[]:[collection!]),name:result.title,wikiTitle:result.title,regions:[],...result};
+    const maps=await markMovedLocations(result.maps,tilePixels),moved=maps.filter((m:Location)=>m.moved).length;
+    const next:Boss={id:existing?.id??areaId(result.title,importKind),type:importKind,entry:null,categories:existing?.categories??(importKind==='BOSS'?[]:[collection!]),name:result.title,wikiTitle:result.title,regions:[],...result,maps};
     setImports(v=>[...v.filter(b=>b.id!==next.id),next]);setActive(next.id);setStep(guidedSteps(next)[0] as GuidedStep);setView('editor');setModal(false);
-    setNotice(`Imported ${plural(next.maps.length,'map location')}. ${coverageOnly(next)?'Choose the regions to include.':'Start with the details, then the area and its entrance.'}`);
+    setNotice(`Imported ${plural(next.maps.length-moved,'map location')}.${movedNote(moved)} ${coverageOnly(next)?'Choose the regions to include.':'Start with the details, then the area and its entrance.'}`);
   });}
   async function exportData(kind:string,ids?:string[]){try{
     const selected=ids?changes.filter(c=>ids.includes(c.id)):changes;

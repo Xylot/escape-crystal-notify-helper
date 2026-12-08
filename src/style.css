@@ -1302,7 +1302,9 @@ summary {
   height: clamp(360px,49vh,610px);
   position: relative;
   overflow: hidden;
-  border-block: 1px solid #d8dfe9
+  border-block: 1px solid #d8dfe9;
+  /* Keep Leaflet's z-indexed controls (up to 1000) under popovers such as Sources. */
+  isolation: isolate
 }
 .map {
   height: 100%;

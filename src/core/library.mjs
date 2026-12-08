@@ -28,7 +28,10 @@ function row(wiki, area) {
     ...base,
     id: area?.id ?? base.id, type: area?.type ?? typeOf(base), name: area?.name ?? base.name, wikiTitle: base.wikiTitle,
     entry: area ?? null, regions: area ? [...area.regions] : base.regions ?? [],
-    maps: base.maps ?? [], links: base.links ?? [], warnings: base.warnings ?? [],
+    // A location drawn away from its real position would pin and suggest the
+    // wrong region, so the editor never uses it; the Sources panel lists it.
+    maps: (base.maps ?? []).filter(m => !m.moved), movedMaps: (base.maps ?? []).filter(m => m.moved),
+    links: base.links ?? [], warnings: base.warnings ?? [],
     categories: typeCategories(area ?? base) ?? base.categories ?? [], locationTitles: base.locationTitles ?? [],
   };
 }
