@@ -80,3 +80,39 @@ export function alreadyOffered(place,options){
     try{return outlineCoverage(option.outline).chunks.includes(chunk);}catch{return false;}
   });
 }
+
+/** The object a transport row uses, placed where the object dump has it (or the row's own tile). */
+function placedObject(row,data){
+  const o=row.origin,region=regionId(o.x,o.y);
+  const near=(data?.regions?.[String(region)]?.locs??[]).filter(l=>String(l.id)===row.id&&l.level===o.plane&&Math.abs(l.x-o.x)<=4&&Math.abs(l.y-o.y)<=4)
+    .sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y))[0];
+  const type=data?.types?.[row.id];
+  const name=type?.displayName??type?.name??(row.label.split(' ').slice(1).join(' ')||row.label);
+  return {id:row.id,name,x:near?.x??o.x,y:near?.y??o.y,plane:o.plane};
+}
+
+/**
+ * Ways into an area: transports that start outside its regions and land inside
+ * them, grouped by the chunk they start in like the object dump's suggestions.
+ * @param {Transport[]} rows
+ * @param {{regions:number[],data?:any,limit?:number}} area
+ * @returns {import('../types').Location[]}
+ */
+export function entrancesInto(rows,{regions,data,limit=12}){
+  const inside=new Set(regions),groups=new Map();
+  for(const row of rows){
+    const {origin:o,destination:d}=row;
+    if(!inside.has(regionId(d.x,d.y))||inside.has(regionId(o.x,o.y)))continue;
+    const object=placedObject(row,data),key=`${chunkId(object.x,object.y)}:${object.plane}`;
+    if(!groups.has(key))groups.set(key,[]);
+    const group=groups.get(key);
+    if(!group.some(g=>g.id===object.id&&g.x===object.x&&g.y===object.y))group.push(object);
+  }
+  return [...groups.values()].slice(0,limit).map(objects=>{
+    const first=objects[0],ids=[...new Set(objects.map(o=>o.id))].sort((a,b)=>Number(a)-Number(b));
+    const title=`${[...new Set(objects.map(o=>o.name))].join(' / ')} · ${ids.length===1?'Object':'Objects'} ${ids.join(', ')}`;
+    return {x:first.x,y:first.y,pinX:first.x,pinY:first.y,region:regionId(first.x,first.y),plane:first.plane,mapId:null,
+      role:'entrance',title,caption:`Leads into the area · ${title} · from Shortest Path’s transports`,source:TRANSPORTS_SOURCE,revision:null,verified:false,
+      notificationChunks:[chunkId(first.x,first.y)],entranceObjects:objects.map(({id,name,x,y})=>({id,name,x,y}))};
+  });
+}

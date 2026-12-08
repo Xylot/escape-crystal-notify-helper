@@ -2,7 +2,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import EntranceLayoutCards from './LayoutDiagram';
 import EntranceMap from './EntranceMap';
 import EntranceDestinations from './EntranceDestinations';
-import {useEntranceDestinations} from './useTransports';
+import {useEntranceDestinations,useTransportRows} from './useTransports';
+import {entrancesInto} from './core/transports.mjs';
 import EntranceObjects from './EntranceObjects';
 import EntranceBehaviour from './EntranceBehaviour';
 import EntranceMapChoices,{type EntranceMapChoice} from './EntranceMapChoices';
@@ -27,30 +28,33 @@ export const ENTRANCE_QUESTIONS=[
   {id:'object',label:'Entrance',title:'What do players use to get in?',lead:'Find the door, cave or NPC, then choose how it warns.'},
 ] as const;
 
-/** Suggested ways in: the wiki's entrance locations and entrance-like objects near the area. */
+/** Suggested ways in: the wiki's entrance locations, entrance-like objects near the area, and transports into it. */
 function useChoices(boss:Boss,draft:Draft,arena:Location|undefined,onError:(message:string)=>void){
   const locations=useMemo(()=>encounterLocations(boss).entrance as Location[],[boss]);
   const fallback=useMemo(()=>entranceArenaFallback(boss,draft,arena),[boss,draft.regions,draft.warnChunks,arena]);
-  const [nearby,setNearby]=useState<Location[]>([]),[loading,setLoading]=useState(false);
+  const [nearby,setNearby]=useState<Location[]>([]),[loading,setLoading]=useState(false),[objectData,setObjectData]=useState<unknown>(null);
+  // Transports that land in the area show entrances outside its own regions, such as a dungeon's way down.
+  const transports=useTransportRows(draft.regions.length>0);
+  const into=useMemo(()=>transports?entrancesInto(transports,{regions:draft.regions,data:objectData}) as Location[]:[],[transports,draft.regions,objectData]);
   const key=JSON.stringify([boss.id,draft.regions,draft.warnChunks,draft.entrance?.ids]);
   useEffect(()=>{
     let active=true;setNearby([]);
     if(!draft.regions.length)return;
     setLoading(true);
-    loadRegionObjects().then(data=>{if(active)setNearby(entranceMapSuggestions(data,{name:boss.name,regions:draft.regions,chunks:draft.warnChunks??[],plane:arena?.plane??0,selectedIds:draft.entrance?.ids??[],arena}));})
+    loadRegionObjects().then(data=>{if(active)setObjectData(data);if(active)setNearby(entranceMapSuggestions(data,{name:boss.name,regions:draft.regions,chunks:draft.warnChunks??[],plane:arena?.plane??0,selectedIds:draft.entrance?.ids??[],arena}));})
       .catch(error=>{if(active)onError(`Couldn’t load nearby entrances: ${error.message}`);}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[key]);
   const choices=useMemo(()=>{
     const result:EntranceMapChoice[]=[];
-    for(const location of [...(locations.length?locations:fallback?[fallback.location as Location]:[]),...nearby]){
+    for(const location of [...(locations.length?locations:fallback?[fallback.location as Location]:[]),...nearby,...into]){
       try{
         const area=location.notificationChunks?{regions:[location.region],chunks:location.notificationChunks}:fallback&&location===fallback.location?fallback.coverage:location.outline?outlineCoverage(location.outline):{regions:[location.region],chunks:[]};
         result.push({location,...area,label:location.title});
       }catch{/* A broken outline can still be mapped by hand. */}
     }
     return uniqueEntranceMapChoices(result);
-  },[locations,fallback,nearby]);
+  },[locations,fallback,nearby,into]);
   return {choices,loading};
 }
 

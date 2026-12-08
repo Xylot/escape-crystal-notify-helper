@@ -17,6 +17,7 @@ import {suggestedArenaRegions} from './core/encounter.mjs';
 import {discardEncounter} from './core/draft-workspace.mjs';
 import {draftFromArea,newDraft,freshDraft,mergeDraft,unchanged,draftProposal,exportProblem} from './core/drafts.mjs';
 import {migrateWorkspace} from './core/migrations/drafts-v1.mjs';
+import {migrateAreaIds} from './core/migrations/area-ids.mjs';
 import {guidedSteps} from './core/questions.mjs';
 import {importWiki,extractWiki,wikiTitle} from './core/wiki.mjs';
 import {markMovedLocations} from './core/layout-check.mjs';
@@ -80,10 +81,10 @@ export default function App() {
   useEffect(()=>{(async()=>{
     try{
       const r=await fetch(`${import.meta.env.BASE_URL}data/snapshot.json`);if(!r.ok)throw new Error('The published plugin and wiki data are unavailable.');
-      const initial=await r.json();
+      const initial=migrateAreaIds({snapshot:await r.json()}).snapshot;
       const raw=localStorage.getItem(STORAGE);
       if(raw){
-        const saved=JSON.parse(raw);if(saved.version!==2)throw new Error('Saved drafts use a format this helper doesn’t know.');
+        const saved=migrateAreaIds(JSON.parse(raw));if(saved.version!==2)throw new Error('Saved drafts use a format this helper doesn’t know.');
         setSnapshot(mergeSnapshots(initial,saved.snapshot));setDrafts(saved.drafts??{});setImports(saved.imports??[]);return;
       }
       setSnapshot(initial);
@@ -91,8 +92,8 @@ export default function App() {
       if(legacy){
         // Drafts from the previous helper move once; the old copy stays in storage untouched.
         const saved=JSON.parse(legacy),merged=mergeSnapshots(initial,saved.snapshot);
-        const {drafts:moved,notes}=migrateWorkspace(saved,snapshotAreas(merged));
-        setSnapshot(merged);setDrafts(moved);setImports((saved.imports??[]).map(legacyImport));
+        const {drafts:migrated,notes}=migrateWorkspace(saved,snapshotAreas(merged)),moved=migrateAreaIds({drafts:migrated}).drafts;
+        setSnapshot(merged);setDrafts(moved);setImports(migrateAreaIds({imports:(saved.imports??[]).map(legacyImport)}).imports);
         const count=Object.keys(moved).length;
         if(count||notes.length)setNotice(`Moved ${plural(count,'draft')} from the previous helper. Check each one before exporting.${notes.length?` ${notes.join(' ')}`:''}`);
       }
