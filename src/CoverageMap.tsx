@@ -7,7 +7,8 @@ import {regionId,regionOrigin} from './core/coordinates.mjs';
 import {areaTileSource} from './core/tile-source.mjs';
 import {outlineCoverage} from './core/map-outline.mjs';
 import {isDungeon,isMinigame} from './core/plugin/types.mjs';
-import {entranceDestinations,fetchTransports} from './core/transports.mjs';
+import {alreadyOffered} from './core/transports.mjs';
+import {useEntranceDestinations} from './useTransports';
 import type {Boss,Draft,Location} from './types';
 
 export type Brush='regions'|'warn'|'exclude';
@@ -25,29 +26,12 @@ export const BRUSHES:{value:Brush;label:string;hint:string}[]=[
 /** Toggle a chunk with a brush, keeping the two chunk lists apart and inside the regions. */
 type Props={boss:Boss;draft:Draft;update:Edit;onError:(message:string)=>void;onLoad:()=>void;loading?:boolean;context?:Location;onContext?:(location:Location)=>void};
 
-/** Where the area's entrance objects lead, from Shortest Path's transport list. */
-function useEntranceDestinations(boss:Boss,draft:Draft){
-  const entrance=draft.entrance,objectsOnly=!entrance||entrance.kind!=='NPC';
-  const ids=objectsOnly?entrance?.ids??[]:[];
-  const objects=useMemo(()=>boss.maps.flatMap(m=>m.entranceObjects??[]),[boss.maps]);
-  const key=JSON.stringify([ids,entrance?.regions,entrance?.onlyInRegions,entrance?.warnChunks,entrance?.foundInChunks,draft.objectChunks,objects]);
-  const [found,setFound]=useState<Location[]>([]);
-  useEffect(()=>{
-    if(!ids.length&&!objects.length){setFound([]);return;}
-    let live=true;
-    fetchTransports().then(rows=>{if(live)setFound(entranceDestinations(rows,{ids,objects,
-      regions:[...(entrance?.regions??[]),...(entrance?.onlyInRegions??[])],
-      chunks:[...(entrance?.warnChunks??[]),...(entrance?.foundInChunks??[]),...Object.values(draft.objectChunks??{}).flat()]}) as Location[]);}).catch(()=>{if(live)setFound([]);});
-    return ()=>{live=false;};
-  },[key]);
-  return found;
-}
-
 /** The map for the area's own coverage: regions, then chunks that warn or never warn. */
 export default function CoverageMap({boss,draft,update,onError,onLoad,loading,context,onContext}:Props) {
   const locations=useMemo(()=>encounterLocations(boss).arena as Location[],[boss]);
   const destinations=useEntranceDestinations(boss,draft);
-  const all=useMemo(()=>{const wiki=[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))];return [...wiki,...destinations.filter(d=>!wiki.some(l=>sameChoice(l,d)))];},[locations,boss.maps,destinations]);
+  const all=useMemo(()=>{const wiki=[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))];// Only offer a destination the wiki's options don't already cover.
+    return [...wiki,...destinations.filter(d=>!alreadyOffered(d,wiki))];},[locations,boss.maps,destinations]);
   const [choice,setChoice]=useState(''),[manual,setManual]=useState<Location|null>(null),[plane,setPlane]=useState<number|null>(null),[jump,setJump]=useState('');
   const [brush,setBrush]=useState<Brush>(()=>draft.excludeChunks.length?'exclude':draft.warnChunks?.length?'warn':'regions');
   const [jumpCenter,setJumpCenter]=useState<[number,number]|null>(null),[recenter,setRecenter]=useState(0);

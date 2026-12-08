@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseTransports,entranceDestinations} from '../src/core/transports.mjs';
+import {parseTransports,entranceDestinations,alreadyOffered} from '../src/core/transports.mjs';
 
 const TSV=`# Origin\tDestination\tmenuOption menuTarget objectID\tSkills\tItems\tQuests\tVarbits\tVarPlayers\tDuration\tDisplay info
 # Twilight Temple lift to the Ruins of Tapoyauik\t\t\t\t\t\t\t\t\t
@@ -35,4 +35,13 @@ test('a common ID with no known place is too ambiguous to offer',()=>{
   const rows=Array.from({length:8},(_,i)=>({origin:{x:3200+i*64,y:3200,plane:0},destination:{x:3200+i*64,y:9600,plane:0},label:'Climb-down Ladder',id:'16680'}));
   assert.equal(entranceDestinations(rows,{ids:['16680']}).length,0);
   assert.equal(entranceDestinations(rows,{ids:['16680'],regions:[12850]}).length,1);
+});
+
+test('a destination inside an offered outline or region is already offered',()=>{
+  const lift={x:1631,y:9632,region:6550,plane:0};
+  const outline={region:0,plane:0,outline:[[[1568,9600],[1568,9664],[1728,9664],[1728,9600],[1568,9600]]]};
+  assert.equal(alreadyOffered(lift,[outline]),true);
+  assert.equal(alreadyOffered(lift,[{...outline,plane:1}]),false);
+  assert.equal(alreadyOffered(lift,[{region:6550,plane:null}]),true);
+  assert.equal(alreadyOffered(lift,[{region:6551,plane:0}]),false);
 });

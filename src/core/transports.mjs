@@ -1,9 +1,13 @@
 import {chunkId,regionId} from './coordinates.mjs';
+import {outlineCoverage} from './map-outline.mjs';
 
 // Shortest Path (BSD-2-Clause) lists where doors, stairs, lifts and other objects take the player.
 export const TRANSPORTS_SOURCE='https://github.com/Skretzo/shortest-path/blob/master/src/main/resources/transports/transports.tsv';
 const TRANSPORTS_RAW='https://raw.githubusercontent.com/Skretzo/shortest-path/master/src/main/resources/transports/transports.tsv';
 
+/** @typedef {{x:number,y:number,plane:number}} Point */
+/** @typedef {{origin:Point,destination:Point,label:string,id:string}} Transport */
+/** @param {unknown} text @returns {Point|null} */
 const point=text=>{
   const m=String(text??'').trim().match(/^(\d+) (\d+) ([0-3])$/);
   if(!m)return null;
@@ -11,8 +15,9 @@ const point=text=>{
   return x<16384&&y<16384?{x,y,plane}:null;
 };
 
-/** Rows that use an object: origin, destination, its menu text and object ID. */
+/** Rows that use an object: origin, destination, its menu text and object ID. @param {string} text @returns {Transport[]} */
 export function parseTransports(text){
+  /** @type {Transport[]} */
   const rows=[];
   for(const line of String(text).split(/\r?\n/)){
     if(!line.trim()||line.startsWith('#'))continue;
@@ -24,7 +29,9 @@ export function parseTransports(text){
   return rows;
 }
 
+/** @type {Promise<Transport[]>|null} */
 let cached=null;
+/** @param {typeof fetch} [get] @returns {Promise<Transport[]>} */
 export function fetchTransports(get=fetch){
   cached??=get(TRANSPORTS_RAW,{signal:AbortSignal.timeout(20000)}).then(r=>{if(!r.ok)throw new Error(`Shortest Path transports returned ${r.status}`);return r.text();}).then(parseTransports).catch(error=>{cached=null;throw error;});
   return cached;
@@ -35,10 +42,14 @@ export function fetchTransports(get=fetch){
  * entrance ID and its origin is where the entrance is known to be (any place, if
  * nothing is known), or within a few tiles of a placed entrance object. An ID
  * alone that leads to many places is too common to say which one is meant.
+ * @param {Transport[]} rows
+ * @param {{ids?:string[],regions?:number[],chunks?:number[],objects?:{id:string,x:number,y:number}[]}} [entrance]
+ * @returns {import('../types').Location[]}
  */
 export function entranceDestinations(rows,{ids=[],regions=[],chunks=[],objects=[]}={}){
   const wanted=new Set(ids.map(String)),regionSet=new Set(regions),chunkSet=new Set(chunks);
   const anywhere=!regionSet.size&&!chunkSet.size&&!objects.length;
+  /** @type {import('../types').Location[]} */
   const found=[];
   for(const row of rows){
     const {origin:o,destination:d}=row;
@@ -50,8 +61,22 @@ export function entranceDestinations(rows,{ids=[],regions=[],chunks=[],objects=[
     if(found.some(f=>f.x===d.x&&f.y===d.y&&f.plane===d.plane))continue;
     found.push({x:d.x,y:d.y,region:regionId(d.x,d.y),plane:d.plane,mapId:null,role:'location',transport:true,
       caption:`Where ${row.label} (object ${row.id}) at ${o.x}, ${o.y} leads · from Shortest Path’s transports`,
-      source:TRANSPORTS_SOURCE,title:`${row.label} leads here`,revision:null,verified:false});
+      source:TRANSPORTS_SOURCE,title:`${row.label} → ${d.x}, ${d.y}`,revision:null,verified:false});
   }
   // With no place to match against, a common ID such as a ladder matches all over the map.
   return anywhere&&found.length>6?[]:found;
+}
+
+/**
+ * Whether a place is already offered: inside an option's outline, or in the
+ * region of an option's point, on the same floor when both floors are known.
+ * @param {import('../types').Location} place @param {import('../types').Location[]} options
+ */
+export function alreadyOffered(place,options){
+  const chunk=chunkId(place.x,place.y);
+  return options.some(option=>{
+    if(option.plane!==null&&place.plane!==null&&option.plane!==place.plane)return false;
+    if(!option.outline)return option.region===place.region;
+    try{return outlineCoverage(option.outline).chunks.includes(chunk);}catch{return false;}
+  });
 }

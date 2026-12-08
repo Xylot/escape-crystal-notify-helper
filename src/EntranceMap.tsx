@@ -7,6 +7,8 @@ import {approachChange,toggleApproachRegion,entranceArenaFallback} from './core/
 import {regionOrigin} from './core/coordinates.mjs';
 import {areaTileSource} from './core/tile-source.mjs';
 import type {Boss,Draft,Location} from './types';
+import EntranceDestinations from './EntranceDestinations';
+import {useEntranceDestinations} from './useTransports';
 
 type Brush='regions'|'warn'|'found';
 type Edit=(change:Partial<Draft>)=>void;
@@ -32,6 +34,7 @@ export default function EntranceMap({boss,draft,update,onError,onLoad,loading,co
   const shownRegions=layout==='inside'?draft.regions:entrance.regions;
   const regionFallback=useMemo<Location|null>(()=>{const region=shownRegions[0];if(region===undefined)return null;const p=regionOrigin(region);return {x:p.x+32,y:p.y+32,region,plane:null,mapId:null,role:'entrance',caption:'Selected way in · check it in game',source:'',title:'Selected region',revision:null,verified:false};},[shownRegions[0]]);
   const selected=(refreshedLocation(context,locations) as Location|undefined)??(shownRegions.length?regionFallback:null)??locations[0]??regionFallback;
+  const destinations=useEntranceDestinations(boss,draft,selected?.entranceObjects??[]);
   const [plane,setPlane]=useState<number|null>(null);
   const shownPlane=plane??entrance.plane??selected?.plane??0;
   const center=useMemo<[number,number]>(()=>selected?[selected.x,selected.y]:[3200,3200],[selected?.x,selected?.y]);
@@ -69,5 +72,6 @@ export default function EntranceMap({boss,draft,update,onError,onLoad,loading,co
       onToggle={region=>{if(layout==='inside'){onError('This entrance is inside the area. Choose another layout to give it regions of its own.');return;}if(draft.regions.includes(region)){onError(`Region ${region} is part of the area. The way in uses regions outside it.`);return;}update(toggleApproachRegion(draft,region));}}/>
     :<div className="missing-location"><span>↳</span><h3>{loading?'Finding wiki locations…':'Entrance not located'}</h3><p>Load the wiki’s locations, or set the area first so its entrances can be suggested.</p><button disabled={loading} onClick={onLoad}>{loading?'Loading…':'Load wiki locations'}</button></div>}
     <div className="pane-caption"><span className="dot coral"/>{selected?selected.caption||'Wiki map · check this location in game':'No coordinates assumed'}{selected?.source&&<a href={selected.source} target="_blank" rel="noreferrer">Source ↗</a>}</div>
+    <EntranceDestinations draft={draft} destinations={destinations}/>
   </section>;
 }
