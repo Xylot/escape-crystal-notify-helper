@@ -10,7 +10,7 @@ export function renamedAreaId(row){
 }
 const rename=row=>{const next=renamedAreaId(row);return next?{...row,id:next}:row;};
 
-/** @param {{drafts?:Record<string,any>,imports?:any[],snapshot?:any}} saved */
+/** Saved workspaces are parsed JSON, so the result is as loosely typed as its input. @param {{drafts?:Record<string,any>,imports?:any[],snapshot?:any,[key:string]:any}} saved @returns {any} */
 export function migrateAreaIds(saved){
   const drafts={};
   for(const [key,draft] of Object.entries(saved.drafts??{})){
