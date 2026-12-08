@@ -8,6 +8,8 @@ import {Crystal,Icon,type IconName} from './Icons';
 import {PR_API,prJSON,finishRedirect} from './pr-client';
 import {loadParser} from './parser';
 import {EMPTY_SNAPSHOT,mergeSnapshots,pluginFetchedAt,wikiFetchedAt,snapshotAreas,areaSource} from './core/snapshot.mjs';
+import {snapshotMapVersion,fetchWikiMapVersion,newestMapVersion} from './core/wiki-map-version.mjs';
+import {noteWikiMapVersion} from './core/coordinates.mjs';
 import {fetchDungeonCatalog,retainDungeonLocations} from './core/dungeons.mjs';
 import {fetchBossCatalog} from './core/catalog.mjs';
 import {createLibraryResolver,encounterExclusion,isSupported,inDefaultView,matchesQuery} from './core/library.mjs';
@@ -95,6 +97,8 @@ export default function App() {
   })();},[]);
   useEffect(()=>{if(!ready)return;try{localStorage.setItem(STORAGE,JSON.stringify({version:2,drafts,imports,snapshot}));}catch{setNotice('Browser storage is full or unavailable. Download your proposal before leaving.');}},[drafts,imports,snapshot,ready]);
 
+  // Before any map renders: tile URLs use the newest wiki map version known.
+  useMemo(()=>noteWikiMapVersion(snapshotMapVersion(snapshot)),[snapshot]);
   const [areas,areaError]=useMemo<[Area[],string]>(()=>{try{return [snapshotAreas(snapshot),''];}catch(e){return [[],(e as Error).message];}},[snapshot.sources]);
   useEffect(()=>{if(areaError)setNotice(`The plugin’s area table couldn’t be read: ${areaError}. Sync the plugin, or reload once the helper is updated.`);},[areaError]);
   const resolveLibrary=useMemo(()=>createLibraryResolver([...snapshot.candidates,...(snapshot.dungeons??[])],imports,areas),[snapshot.candidates,snapshot.dungeons,areas,imports]);
@@ -154,8 +158,8 @@ export default function App() {
     setNotice(`Synced ${plural(plugin.areas.length,'area')} at ${sha.slice(0,7)}.${stale?` ${plural(stale,'draft')} started from an older entry; exports apply them on top of the new one and flag any clash.`:''}${plugin.problems.length?` ${plugin.problems.join(' ')}`:''}`);
   });}
   async function discover(){await run('Loading the wiki catalog',async()=>{
-    const Parser=await loadParser(),[catalog,dungeonCatalog]=await Promise.all([fetchBossCatalog(Parser),fetchDungeonCatalog(Parser)]),fetchedAt=new Date().toISOString();
-    setSnapshot(s=>({...s,wikiFetchedAt:fetchedAt,dungeons:retainDungeonLocations(dungeonCatalog.dungeons,s.dungeons),candidates:catalog.bosses.map((b:Boss)=>{const previous=s.candidates.find(p=>p.wikiTitle===b.wikiTitle);return {...b,maps:previous?.maps??[],links:previous?.links??[],locationsLoaded:previous?.locationsLoaded??false};}),catalog:{source:catalog.source,revision:catalog.revision,count:catalog.bosses.length,fetchedAt}}));
+    const Parser=await loadParser(),[catalog,dungeonCatalog,mapVersion]=await Promise.all([fetchBossCatalog(Parser),fetchDungeonCatalog(Parser),fetchWikiMapVersion(async(url:string)=>(await fetch(url,{signal:AbortSignal.timeout(20000)})).json()).catch(()=>null)]),fetchedAt=new Date().toISOString();
+    setSnapshot(s=>({...s,wikiFetchedAt:fetchedAt,wikiMapVersion:newestMapVersion(s.wikiMapVersion,mapVersion),dungeons:retainDungeonLocations(dungeonCatalog.dungeons,s.dungeons),candidates:catalog.bosses.map((b:Boss)=>{const previous=s.candidates.find(p=>p.wikiTitle===b.wikiTitle);return {...b,maps:previous?.maps??[],links:previous?.links??[],locationsLoaded:previous?.locationsLoaded??false};}),catalog:{source:catalog.source,revision:catalog.revision,count:catalog.bosses.length,fetchedAt}}));
     setNotice(`Loaded ${plural(catalog.bosses.length,'boss')} and ${plural(dungeonCatalog.dungeons.length,'dungeon')} from the wiki.`);
   });}
   async function loadLocations(target:Boss|undefined=boss){if(!target)return;await run(`Loading ${target.name} locations`,async()=>{

@@ -1,5 +1,5 @@
 import { parseFragment } from 'parse5';
-import { regionId } from './coordinates.mjs';
+import { regionId, noteWikiMapVersion } from './coordinates.mjs';
 import {normalizeOutline, outlineBounds, outlineCenter} from './map-outline.mjs';
 export {wikiRegionTileUrl} from './coordinates.mjs';
 
@@ -21,6 +21,7 @@ function framesIn(html){
       const tile=(attr.style??'').match(/https:\/\/maps\.runescape\.wiki\/osrs\/versions\/([A-Za-z0-9_-]+)\/tiles\/rendered\/(-?\d+)\//);
       const mapId=Number(attr['data-mapid']),plane=Number(attr['data-plane']);
       if(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0&&x<16384&&y<16384&&Number.isInteger(mapId)&&Number.isInteger(plane)&&plane>=0&&plane<=3){
+        if(tile)noteWikiMapVersion(tile[1]);
         frames.push({x,y,mapId,plane,zoom:Number(attr['data-zoom']),tiles:tile?{version:tile[1],mapId:Number(tile[2]),plane}:undefined});
       }
     }

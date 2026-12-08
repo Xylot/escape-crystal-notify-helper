@@ -4,6 +4,7 @@ import {RegionMap} from './Map';
 import {encounterLocations,refreshedLocation} from './core/encounter.mjs';
 import {chunkRegion} from './core/drafts.mjs';
 import {regionId,regionOrigin} from './core/coordinates.mjs';
+import {areaTileSource} from './core/tile-source.mjs';
 import {outlineCoverage} from './core/map-outline.mjs';
 import {isDungeon,isMinigame} from './core/plugin/types.mjs';
 import type {Boss,Draft,Location} from './types';
@@ -69,7 +70,7 @@ export default function CoverageMap({boss,draft,update,onError,onLoad,loading,co
       <button type="button" className="recenter" onClick={()=>{setJumpCenter(null);setRecenter(n=>n+1);}}>⌖ Recenter</button>
       <form className="pane-jump" onSubmit={event=>{event.preventDefault();try{const parts=jump.trim().split(/[\s,]+/);if(parts.length!==2)throw new Error('Enter X, Y coordinates.');const [x,y]=parts.map(Number);if(!Number.isInteger(x)||!Number.isInteger(y))throw new Error('Coordinates are whole numbers.');setJumpCenter([x,y]);setManual({x,y,region:regionId(x,y),plane:shownPlane,mapId:null,role:'location',caption:'Typed coordinates',source:'',title:'Typed coordinates',revision:null,verified:false});}catch(error){onError((error as Error).message);}}}><input aria-label="Jump to coordinates" value={jump} onChange={event=>setJump(event.target.value)} placeholder="Jump to X, Y"/><button>Go →</button></form>
     </div>
-    {selected?<RegionMap tileSource={selected.tiles} selected={draft.regions} existing={boss.entry?.regions??[]} locations={selected.outline?[selected]:[selected]} center={center} plane={shownPlane}
+    {selected?<RegionMap tileSource={selected.tiles??areaTileSource(boss.maps)} selected={draft.regions} existing={boss.entry?.regions??[]} locations={selected.outline?[selected]:[selected]} center={center} plane={shownPlane}
       chunks={warn} marked={exclude} markTone="exclude" chunkMode={brush!=='regions'} hint={BRUSHES.find(b=>b.value===brush)!.hint}
       onChunkToggle={id=>{const change=brushChunk(draft,brush==='regions'?'warn':brush,id) as Partial<Draft>|string;if(typeof change==='string')onError(change);else update(change);}}
       onToggle={id=>update({regions:draft.regions.includes(id)?draft.regions.filter(n=>n!==id):sorted([...draft.regions,id])})}/>

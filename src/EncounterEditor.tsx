@@ -117,7 +117,7 @@ export default function EncounterEditor(p:Props) {
       <div className="edit-overview-heading"><div><h2 ref={heading} tabIndex={-1}>Overview</h2><p>{changed.length?`${changed.length} ${changed.length===1?'section differs':'sections differ'} from the plugin.`:'Pick the section you want to change.'}</p></div></div>
       <div className="edit-overview-layout"><div className="edit-records">
         <div className="overview-maps"><OverviewMapSquares regions={p.draft.regions} chunks={p.draft.warnChunks??undefined} locations={p.boss.maps} context={p.context.arena} label="Coverage"/>
-          {!!p.draft.entrance?.regions.length&&<OverviewMapSquares regions={p.draft.entrance.regions} chunks={p.draft.entrance.warnChunks??undefined} locations={p.boss.maps.filter(m=>m.role==='entrance')} context={p.context.entrance} label="Way in"/>}</div>
+          {!!p.draft.entrance?.regions.length&&<OverviewMapSquares regions={p.draft.entrance.regions} chunks={p.draft.entrance.warnChunks??undefined} locations={p.boss.maps.filter(m=>m.role==='entrance')} areaLocations={p.boss.maps} context={p.context.entrance} label="Way in"/>}</div>
         <Summary draft={p.draft} onEdit={open}/>
         {authorsEntrance(p.draft)&&!p.draft.entrance&&<div className="edit-add-entrance"><p>No entrance yet.</p><button data-edit-section="entrance" onClick={()=>open('entrance')}>Add an entrance <Icon name="arrow" size={14}/></button></div>}
         <KeptRules draft={p.draft}/><OverlapNotes draft={p.draft} areas={p.areas}/>
