@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {brushChunk} from './core/coverage-brush.mjs';
 import {RegionMap} from './Map';
 import {encounterLocations,refreshedLocation} from './core/encounter.mjs';
@@ -7,6 +7,8 @@ import {regionId,regionOrigin} from './core/coordinates.mjs';
 import {areaTileSource} from './core/tile-source.mjs';
 import {outlineCoverage} from './core/map-outline.mjs';
 import {isDungeon,isMinigame} from './core/plugin/types.mjs';
+import {alreadyOffered} from './core/transports.mjs';
+import {useEntranceDestinations} from './useTransports';
 import type {Boss,Draft,Location} from './types';
 
 export type Brush='regions'|'warn'|'exclude';
@@ -27,7 +29,9 @@ type Props={boss:Boss;draft:Draft;update:Edit;onError:(message:string)=>void;onL
 /** The map for the area's own coverage: regions, then chunks that warn or never warn. */
 export default function CoverageMap({boss,draft,update,onError,onLoad,loading,context,onContext}:Props) {
   const locations=useMemo(()=>encounterLocations(boss).arena as Location[],[boss]);
-  const all=useMemo(()=>[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))],[locations,boss.maps]);
+  const destinations=useEntranceDestinations(boss,draft);
+  const all=useMemo(()=>{const wiki=[...locations,...boss.maps.filter(m=>!locations.some(l=>sameChoice(l,m)))];// Only offer a destination the wiki's options don't already cover.
+    return [...wiki,...destinations.filter(d=>!alreadyOffered(d,wiki))];},[locations,boss.maps,destinations]);
   const [choice,setChoice]=useState(''),[manual,setManual]=useState<Location|null>(null),[plane,setPlane]=useState<number|null>(null),[jump,setJump]=useState('');
   const [brush,setBrush]=useState<Brush>(()=>draft.excludeChunks.length?'exclude':draft.warnChunks?.length?'warn':'regions');
   const [jumpCenter,setJumpCenter]=useState<[number,number]|null>(null),[recenter,setRecenter]=useState(0);
@@ -47,23 +51,16 @@ export default function CoverageMap({boss,draft,update,onError,onLoad,loading,co
       if(coverage.chunks.length)setBrush('warn');
     }catch(error){onError((error as Error).message);}
   }
-  // A new area starts from the wiki's location once; later visits keep edits.
-  const applied=useRef(false);
-  useEffect(()=>{
-    if(applied.current||loading||!selected||draft.regions.length||manual)return;
-    applied.current=true;
-    if(selected!==regionFallback)selectArea(selected);
-  },[selected,loading]);
 
   const kind=isDungeon(boss)?'Dungeon':isMinigame(boss)?'Minigame':'Area';
   return <section className="location-pane arena" aria-label={`${kind} coverage`}>
     <div className="location-heading"><div><span className="location-icon">◇</span><h2>{kind} coverage</h2></div><span className="badge">{draft.regions.length?`${draft.regions.length} ${draft.regions.length===1?'region':'regions'}`:'Choose regions'}</span></div>
-    <div className="location-choice"><label><span className="sr-only">Map location</span><select value={manual?'manual':String(selected?all.indexOf(selected):-1)} onChange={event=>{setChoice(event.target.value);setManual(null);setPlane(null);setJumpCenter(null);const location=all[Number(event.target.value)];if(location)selectArea(location);}}>
+    <div className="location-choice"><label><span className="sr-only">Map location</span><select value={manual?'manual':String(selected?all.indexOf(selected):-1)} onChange={event=>{setChoice(event.target.value);setManual(null);setPlane(null);setJumpCenter(null);}}>
       <option value="manual" disabled>Typed coordinates</option>
       {selected&&!all.includes(selected)&&!manual&&<option value="-1" disabled>{selected.title} · Region {selected.region}</option>}
       {!selected&&<option value="-1">Choose a location</option>}
-      {all.map((location,index)=><option key={index} value={String(index)}>{location.title}{location.outline?' · outline':` · Region ${location.region}`}{location.role==='entrance'?' · entrance':''}</option>)}
-    </select></label><label className="plane-control">Floor <select aria-label="Map floor" value={shownPlane} onChange={event=>setPlane(Number(event.target.value))}>{[0,1,2,3].map(p=><option key={p}>{p}</option>)}</select></label></div>
+      {all.map((location,index)=><option key={index} value={String(index)}>{location.title}{location.music?' · music area':''}{location.transport?' · entrance destination':''}{location.outline?` · outline${location.plane!==null?` · floor ${location.plane}`:''}`:` · Region ${location.region}`}{location.role==='entrance'?' · entrance':''}</option>)}
+    </select></label>{selected&&selected!==regionFallback&&<button type="button" className="add-location" onClick={()=>selectArea(selected)}>{selected.outline?'Add outline':`Add region ${selected.region}`}</button>}<label className="plane-control">Floor <select aria-label="Map floor" value={shownPlane} onChange={event=>setPlane(Number(event.target.value))}>{[0,1,2,3].map(p=><option key={p}>{p}</option>)}</select></label></div>
     <div className="pane-tools brush-tools">
       <div className="brush-switch" role="radiogroup" aria-label="What a click does">{BRUSHES.map(item=><button key={item.value} type="button" role="radio" aria-checked={brush===item.value} className={`brush-${item.value} ${brush===item.value?'chosen':''}`} onClick={()=>setBrush(item.value)}><span className="brush-swatch" aria-hidden="true"/>{item.label}</button>)}</div>
       {(warn.length>0||exclude.length>0)&&<button type="button" className="text-button" onClick={()=>update({warnChunks:null,excludeChunks:[]})}>Clear chunks</button>}

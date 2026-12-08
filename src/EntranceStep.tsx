@@ -1,6 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import EntranceLayoutCards from './LayoutDiagram';
 import EntranceMap from './EntranceMap';
+import EntranceDestinations from './EntranceDestinations';
+import {useEntranceDestinations} from './useTransports';
 import EntranceObjects from './EntranceObjects';
 import EntranceBehaviour from './EntranceBehaviour';
 import EntranceMapChoices,{type EntranceMapChoice} from './EntranceMapChoices';
@@ -52,6 +54,11 @@ function useChoices(boss:Boss,draft:Draft,arena:Location|undefined,onError:(mess
   return {choices,loading};
 }
 
+/** Once the entrance objects are chosen, where they lead. */
+function ObjectDestinations({boss,draft}:{boss:Props['boss'];draft:Props['draft']}){
+  return <EntranceDestinations draft={draft} destinations={useEntranceDestinations(boss,draft)}/>;
+}
+
 export default function EntranceStep(p:Props) {
   const {draft,update}=p;
   const progress=Math.min(ENTRANCE_QUESTIONS.length-1,Math.max(0,draft.entranceSetupProgress??0));
@@ -83,13 +90,14 @@ export default function EntranceStep(p:Props) {
       <header className="setup-heading"><p>Question {progress+1} of {ENTRANCE_QUESTIONS.length}</p><h2 ref={heading} tabIndex={-1}>{question.title}</h2><p>{question.lead}</p></header>
       {question.id==='layout'&&<EntranceLayoutCards value={layout} onChoose={chooseLayout}/>}
       {question.id==='instance'&&<div className="setup-answers entrance-policy-answers">{[true,false].map(value=><button type="button" key={String(value)} aria-pressed={(draft.entranceSetupProgress??0)>1&&draft.onlyInInstance===value} className="setup-answer" onClick={()=>go(2,{onlyInInstance:value})}><strong>{value?'Yes, it’s instanced':'No, it’s shared'}</strong><small>{value?'Only warn inside the instance.':'Warn whenever a player is in the area’s regions.'}</small></button>)}</div>}
-      {question.id==='where'&&(view==='choices'&&choices.length?<EntranceMapChoices choices={choices} loading={loading} onChoose={chooseMap} onManual={()=>setView('map')} onUse={useChoice} canUse quickReview={false}/>:<>
+      {question.id==='where'&&(view==='choices'&&choices.length?<EntranceMapChoices draft={draft} choices={choices} loading={loading} onChoose={chooseMap} onManual={()=>setView('map')} onUse={useChoice} canUse quickReview={false}/>:<>
         <div className="entrance-flow-refresh">{choices.length>0&&<button type="button" onClick={()=>setView('choices')}>← Suggestions</button>}<button type="button" disabled={p.loading} onClick={p.onLoad}>{p.loading?'Loading locations…':'Refresh wiki locations'}</button></div>
         <EntranceMap boss={p.boss} draft={draft} update={update} onError={p.onError} onLoad={p.onLoad} loading={p.loading} context={p.context?.entrance} onContext={location=>p.onContext('entrance',location)}/>
         <div className="setup-actions"><button type="button" onClick={()=>go(1)}>← Back</button><button type="button" className="primary" disabled={layout!=='inside'&&!draft.entrance?.regions.length} onClick={()=>go(3)}>Choose the entrance <Icon name="arrow" size={16}/></button></div>
       </>)}
       {question.id==='object'&&<>
         <EntranceObjects boss={p.boss} draft={draft} update={update} onError={p.onError} imageSelection={p.context?.entranceImage} onImageSelect={p.onImage}/>
+        <ObjectDestinations boss={p.boss} draft={draft}/>
         <section className="behaviour-section"><h3>How it warns</h3><EntranceBehaviour draft={draft} update={update}/></section>
         <div className="setup-actions"><button type="button" onClick={()=>go(2)}>← Back</button><button type="button" className="primary" disabled={!draft.entrance?.ids.length} onClick={p.onDone}>Review <Icon name="arrow" size={16}/></button></div>
       </>}

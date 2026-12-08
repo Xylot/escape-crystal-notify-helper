@@ -1,6 +1,9 @@
 import {useState} from 'react';
 import {chunkOrigin,regionOrigin,regionId,squareTileUrls} from './core/coordinates.mjs';
-import type {Location} from './types';
+import type {Draft,Location} from './types';
+import {entranceDestinations} from './core/transports.mjs';
+import {useTransportRows} from './useTransports';
+import {inArea} from './EntranceDestinations';
 import {MoidThumbnail} from './EntrancePortraits';
 
 export type EntranceMapChoice={location:Location;chunks:number[];regions:number[];label:string;current?:boolean};
@@ -30,14 +33,17 @@ function MapPreview({choice}:{choice:EntranceMapChoice}){
   </div>;
 }
 
-export default function EntranceMapChoices({choices,loading,onChoose,onManual,onUse,canUse,quickReview}:{choices:EntranceMapChoice[];loading:boolean;onChoose:(choice:EntranceMapChoice)=>void;onManual:()=>void;onUse:(choice:EntranceMapChoice)=>void;canUse:boolean;quickReview:boolean}){
+export default function EntranceMapChoices({choices,loading,onChoose,onManual,onUse,canUse,quickReview,draft}:{draft?:Draft;choices:EntranceMapChoice[];loading:boolean;onChoose:(choice:EntranceMapChoice)=>void;onManual:()=>void;onUse:(choice:EntranceMapChoice)=>void;canUse:boolean;quickReview:boolean}){
+  const rows=useTransportRows(choices.some(choice=>!!choice.location.entranceObjects?.length));
   const ordered=[...choices].sort((a,b)=>Number(!!b.location.entranceObjects?.length)-Number(!!a.location.entranceObjects?.length));
   return <section className="entrance-map-choices" aria-label="Entrance suggestions">
     <div className="entrance-suggestion-list">{ordered.map((choice,i)=>{
       const objects=[...new Map((choice.location.entranceObjects??[]).map(object=>[object.id,object])).values()];
+      const leads=rows&&objects.length?entranceDestinations(rows,{objects:choice.location.entranceObjects}):[];
       return <article className="entrance-suggestion" aria-label={choice.label} key={`${choice.location.source}:${choice.location.x}:${choice.location.y}:${i}`}>
         <button type="button" className="entrance-suggestion-map" aria-label={`Edit map for ${choice.label}`} onClick={()=>onChoose(choice)}><MapPreview choice={choice}/></button>
         <div className="entrance-suggestion-details"><div className="entrance-choice-label"><strong>{choice.label}</strong><span>{choice.current?'Current selection · ':''}{choice.chunks.length?`${choice.chunks.length} ${choice.chunks.length===1?'chunk':'chunks'}`:'Whole area'} · Plane {choice.location.plane??0}</span></div>
+          {leads.length>0&&<ul className="entrance-suggestion-leads" aria-label="Where these entrances lead">{leads.map(place=><li key={`${place.x}:${place.y}:${place.plane}`} title={place.caption}>Leads to {place.title}{draft?(inArea(draft,place)?' · in the area':' · not in the area’s coverage'):''}</li>)}</ul>}
           {objects.length>0&&<div className="entrance-suggestion-objects">{objects.map(object=><div className="entrance-suggestion-object" key={object.id}>{object.name&&<strong>{object.name}</strong>}<MoidThumbnail id={object.id} compact/></div>)}</div>}
           <div className="entrance-suggestion-actions"><button type="button" onClick={()=>onChoose(choice)}>{objects.length?'Edit area':'Choose map'}</button>{objects.length>0&&<button type="button" className="primary" disabled={!canUse} title={canUse?undefined:'Choose Yes or No above'} onClick={()=>onUse(choice)}>{quickReview?'Use entrances & review':'Use entrances'}</button>}</div>
         </div>

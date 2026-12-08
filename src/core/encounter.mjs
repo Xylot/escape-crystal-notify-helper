@@ -28,7 +28,7 @@ export function encounterLocations(boss){
   const entrance=dedupe(boss.maps.filter(m=>m.role==='entrance'));
   const words=boss.name.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>3);
   // Prefer a boss-specific cave over a broad island/overworld map. Still a candidate.
-  const score=m=>(m.role==='arena'?100:0)+words.filter(w=>m.title.toLowerCase().includes(w)).length*20+(/cave|lair|chamber|dungeon/i.test(m.title)?15:0);
+  const score=m=>(m.role==='arena'?100:0)+words.filter(w=>m.title.toLowerCase().includes(w)).length*20+(/cave|lair|chamber|dungeon/i.test(m.title)?15:0)-(m.music?50:0);
   const arena=dedupe(boss.maps.filter(m=>m.role!=='entrance')).sort((a,b)=>score(b)-score(a));
   const pluginLocation=(x,y,role)=>({x,y,region:regionId(x,y),plane:null,mapId:null,role,caption:'Current plugin coverage',source:'https://github.com/Xylot/escape-crystal-notify',title:'Plugin source',revision:null,verified:false});
   if(!entrance.length)for(const id of originalEntranceChunks(boss)){
