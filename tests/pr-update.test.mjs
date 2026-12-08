@@ -6,7 +6,7 @@ import {panelSize} from '../src/core/pr-evidence.mjs';
 import {stableJSON} from '../src/core/pr-evidence.mjs';
 import {digest} from '../worker/security.mjs';
 const payload=p=>({title:p.title,introduction:p.introduction,images:p.evidence.panels.map(panel=>({id:panel.id,png:png(panelSize(panel).width,panelSize(panel).height)}))});
-const revised=()=>({...input,changes:input.changes.map(c=>({...c,name:'Updated encounter'}))});
+const revised=()=>({...input,changes:input.changes.map(c=>({...c,fields:{...c.fields,name:'Updated encounter'}}))});
 test('previews from an older generator are regenerated while keeping the open PR target',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore();
   const first=await prepare(input,'1',gh,store,env);
@@ -34,7 +34,7 @@ test('changed encounter updates the same PR with a descendant commit; repeated s
   assert.equal((await prepare(revised(),'1',gh,store,env)).pr.number,created.pr.number);
 });
 test('updating one encounter retains the other encounters in a batch',async()=>{
-  const gh=new FakeGitHub(),store=new MemoryStore(),other={...input.changes[0],id:'BOSS_PR_OTHER',name:'Other'};
+  const gh=new FakeGitHub(),store=new MemoryStore(),other={...input.changes[0],id:'BOSS_PR_OTHER',fields:{...input.changes[0].fields,name:'Other',regions:[12683]}};
   const batch={...input,changes:[...input.changes,other],contexts:{...input.contexts,[other.id]:input.contexts[input.changes[0].id]},sources:{...input.sources,[other.id]:input.sources[input.changes[0].id]}};
   const first=await prepare(batch,'1',gh,store,env);await submit(first.id,payload(first),'1','contributor',gh,store);
   const next=await prepare(revised(),'1',gh,store,env);

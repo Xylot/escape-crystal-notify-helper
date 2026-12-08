@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { runtime } from './pr-runtime.mjs';
 import { digest } from '../worker/security.mjs';
 import { input, png, snapshot } from './pr-fixtures.mjs';
-import {existingDraft} from '../src/core/editing.mjs';
-import {encounterLocations} from '../src/core/encounter.mjs';
+import {snapshotAreas} from '../src/core/snapshot.mjs';
+import {buildChange} from '../src/core/plugin/proposal.mjs';
 import { panelSize } from '../src/core/pr-evidence.mjs';
 
 test('real Worker runtime and D1: OAuth, encrypted sessions, preparation, evidence, PR and logout',async()=>{
-  const entry=snapshot.entries.find(e=>e.name==='King Black Dragon Entrance'),locations=encounterLocations({...entry,maps:[]});
-  const comparisonInput={changes:[...input.changes,{...existingDraft(entry),name:'Updated KBD entrance'}],contexts:{...input.contexts,[entry.id]:{arena:locations.arena[0],entrance:locations.entrance[0]}},sources:{...input.sources,[entry.id]:['https://oldschool.runescape.wiki/w/King_Black_Dragon']}};
+  const entry=snapshotAreas(snapshot).find(a=>a.id==='BOSS_KING_BLACK_DRAGON');
+  const comparisonInput={...input,changes:[...input.changes,buildChange({...entry,name:'Updated KBD entrance'},entry)],contexts:{...input.contexts,[entry.id]:{arena:{x:2271,y:4698,plane:0},entrance:{x:3016,y:3849,plane:0}}},sources:{...input.sources,[entry.id]:['https://oldschool.runescape.wiki/w/King_Black_Dragon']}};
   const {mf,db,calls,refs,setPRState}=await runtime();
   try{
     const origin='http://editor.test',verifier='local-client-verifier',challenge=await digest(verifier);
@@ -24,8 +24,8 @@ test('real Worker runtime and D1: OAuth, encrypted sessions, preparation, eviden
     const rows=await db.prepare('SELECT data FROM sessions').all();assert.ok(!JSON.stringify(rows).includes('fixture-github-token'));
     assert.equal((await mf.dispatchFetch('http://api.test/auth/exchange',{method:'POST',headers,body:JSON.stringify({ticket,verifier})})).status,401);
     const pResponse=await mf.dispatchFetch('http://api.test/prepare',{method:'POST',headers,body:JSON.stringify(comparisonInput)});assert.equal(pResponse.status,200);const p=await pResponse.json();
-    assert.deepEqual(p.states[entry.id].before.chunks,[785665,785666]);
-    assert.equal(p.evidence.panels.filter(p=>p.state==='before').length,2);
+    assert.deepEqual(p.states[entry.id].before.entrance.warnChunks,[785665,785666]);
+    assert.equal(p.evidence.panels.filter(p=>p.state==='before').length,4);
     assert.match(p.body,/<summary>Before<\/summary>/);assert.match(p.body,/<summary>After<\/summary>/);
     assert.ok(!calls.some(c=>c.method==='POST'&&c.host==='api.github.com'));
     const tile=await mf.dispatchFetch('http://api.test/tiles',{method:'POST',headers,body:JSON.stringify({region:12682,context:input.contexts.BOSS_PR_TEST.arena})});assert.equal(tile.status,200,await tile.clone().text());

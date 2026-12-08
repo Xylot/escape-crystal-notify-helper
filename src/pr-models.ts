@@ -1,9 +1,9 @@
-import {isDungeon} from './core/encounter-kind.mjs';
+import {coverageOnly} from './core/plugin/types.mjs';
 import {loadRegionObjects} from './core/region-objects.mjs';
 import {loadGameval} from './core/gameval.mjs';
 import {modelFamily, modelVariants, moidImage} from './core/moid-images.mjs';
 import {encounterScope} from './core/pr-presentation.mjs';
-import {proposalStates} from './core/pr-states.mjs';
+import {draftStates} from './core/pr-states.mjs';
 import {resolvePetIcon} from './core/pet-icons.mjs';
 import {cleanPetReference} from './core/item-icon.mjs';
 import {loadParser} from './parser';
@@ -59,19 +59,19 @@ export async function loadEntranceModels(selectedIds:string[],objectType:string,
 
 export async function prepareModels(drafts:Draft[],bosses:Boss[],contexts:EvidenceContexts) {
   const result:Record<string,{scope:string;images:string[];beforeImages?:string[];pet?:ReturnType<typeof cleanPetReference>}> = {};
-  const states=proposalStates(drafts);
+  const type=(kind?:string)=>kind==='NPC'?'NPC':'GAME_OBJECT';
   for (const draft of drafts) {
     const selected = contexts[draft.id]?.entranceImage;
-    const pair=states[draft.id];
-    const images = isDungeon(draft)?[]:await loadEntranceModels(pair.after.entrance?.ids??[],pair.after.entrance?.objectType??'GAME_OBJECT',selected);
-    const beforeImages=pair.before&&!isDungeon(draft)?await loadEntranceModels(pair.before.entrance?.ids??[],pair.before.entrance?.objectType??'GAME_OBJECT'):[];
-    const boss=bosses.find(b=>b.id===draft.id)??draft;
+    const {before,after}=draftStates(draft);
+    const images = coverageOnly(draft)?[]:await loadEntranceModels(after?.entrance?.ids??[],type(after?.entrance?.kind),selected);
+    const beforeImages=before&&!coverageOnly(draft)?await loadEntranceModels(before.entrance?.ids??[],type(before.entrance?.kind)):[];
+    const boss=bosses.find(b=>b.id===draft.id);
     let pet;
-    if(!isDungeon(draft))try{
-      const match=await resolvePetIcon(await loadParser(),'wikiTitle' in boss?boss.wikiTitle:boss.name);
+    if(!coverageOnly(draft))try{
+      const match=await resolvePetIcon(await loadParser(),boss?.wikiTitle??draft.name);
       if(match.status==='found')pet=cleanPetReference(match);
-    }catch{/* Wiki outages do not block contributions; existing labels remain available. */}
-    result[draft.id] = {scope:encounterScope(boss),images,...(pair.before?{beforeImages}:{}),...(pet?{pet}:{})};
+    }catch{/* A wiki outage doesn't block a contribution. */}
+    result[draft.id] = {scope:encounterScope(boss??draft),images,...(before?{beforeImages}:{}),...(pet?{pet}:{})};
   }
   return result;
 }

@@ -1,46 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gamevalCodeId} from '../src/core/gameval-code.mjs';
-import {entranceJava} from '../src/core/entrance.mjs';
-import {generateEncounter,expandEncounter} from '../src/core/encounter-export.mjs';
-import {applyProposal,PLUGIN_REPO} from '../src/core/proposal.mjs';
-import {freshEditDraft,proposalDraft} from '../src/core/fresh-edit.mjs';
-import {buildLibrary} from '../src/core/library.mjs';
+import {exportOptions} from '../src/core/export-options.mjs';
+import {draftFromArea,newDraft,draftChange,draftProposal,previewEntry,exportProblem} from '../src/core/drafts.mjs';
+import {emptyEntrance} from '../src/core/plugin/read.mjs';
+import {applyProposal} from '../src/core/plugin/proposal.mjs';
+import {AREAS_PATH} from '../src/core/plugin/layout.mjs';
+import {snapshotAreas} from '../src/core/snapshot.mjs';
 import {prepare} from '../worker/pr-service.mjs';
-import {FakeGitHub,MemoryStore,env,snapshot} from './pr-fixtures.mjs';
+import {FakeGitHub,MemoryStore,env,snapshot,input} from './pr-fixtures.mjs';
 
-const entrance={overlay:'DEPRIORITIZED_WITH_HIGHLIGHT',direction:'',plane:'',objectType:'GAME_OBJECT',ids:['32534'],chunks:[812245]};
+const source=snapshot.sources[AREAS_PATH];
 
-test('gameval export uses the public ObjectID namespace for inherited constants',()=>{
-  assert.equal(gamevalCodeId('32534','GAME_OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
-  assert.equal(gamevalCodeId('ObjectID1.GB_MOSS_DOOR_IN','GAME_OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
-  assert.equal(gamevalCodeId('ObjectID.GB_MOSS_DOOR_IN','GAME_OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
-  assert.match(entranceJava(entrance),/ObjectID\.GB_MOSS_DOOR_IN\)$/);
-  assert.equal(entranceJava({...entrance,ids:['32534','ObjectID.GB_MOSS_DOOR_IN']}).match(/GB_MOSS_DOOR_IN/g).length,1);
-  assert.deepEqual(entrance.ids,['32534']);
+test('numeric IDs become public gameval constants; ObjectID1 constants use the public ObjectID class',()=>{
+  assert.equal(gamevalCodeId('32534','OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
+  assert.equal(gamevalCodeId('ObjectID1.GB_MOSS_DOOR_IN','OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
+  assert.equal(gamevalCodeId('ObjectID.GB_MOSS_DOOR_IN','OBJECT'),'ObjectID.GB_MOSS_DOOR_IN');
 });
 
-test('object and NPC numeric IDs resolve independently; unknown IDs remain numeric',()=>{
-  assert.match(gamevalCodeId('1','GAME_OBJECT'),/^ObjectID\./);
+test('object and NPC numeric IDs resolve independently; unknown IDs stay numeric',()=>{
+  assert.match(gamevalCodeId('1','OBJECT'),/^ObjectID\./);
   assert.match(gamevalCodeId('1','NPC'),/^NpcID\./);
-  assert.equal(gamevalCodeId('999999999','GAME_OBJECT'),'999999999');
+  assert.equal(gamevalCodeId('999999999','OBJECT'),'999999999');
   assert.equal(gamevalCodeId('999999999','NPC'),'999999999');
-  assert.throws(()=>entranceJava({...entrance,objectType:'NPC',ids:['ObjectID1.GB_MOSS_DOOR_IN']}),/namespace/);
 });
 
-test('Bryophyta numeric draft produces the same gameval code in preview, downloaded proposals and PRs',async()=>{
-  const boss=buildLibrary([],[],snapshot.entries,{}).find(e=>e.id==='BOSS_BRYOPHYTA');
-  const draft={...freshEditDraft(boss),regions:[12955],entranceRegion:12698,entranceDangerous:true,
-    entranceNotifyChunks:[812245,812246,814293,814294],entrance};
-  const change=proposalDraft(draft),preview=generateEncounter(change);
-  assert.match(preview,/ObjectID\.GB_MOSS_DOOR_IN/);
-  assert.doesNotMatch(preview,/, 32534\)/);
-  const proposal=JSON.parse(JSON.stringify({version:2,repository:PLUGIN_REPO,baseCommit:snapshot.baseCommit,changes:[change]}));
-  const after=applyProposal(snapshot.source,proposal);
-  for(const entry of expandEncounter(change))assert.ok(after.includes(entry.raw));
+test('a numeric entrance ID is written as the same constant in the preview, the patch and the PR',async()=>{
+  const constant=gamevalCodeId('1','OBJECT');
+  const draft={...newDraft({id:'BOSS_GAMEVAL_TEST',type:'BOSS',name:'Gameval test',regions:[4000]}),regions:[4000],
+    entrance:{...emptyEntrance(),ids:['1'],regions:[4001]}};
+  const options=exportOptions(source),call=`object(${constant})`,has=text=>assert.ok(text.includes(call),text);
+  has(previewEntry(draft,options));
+  const proposal=JSON.parse(JSON.stringify(draftProposal(snapshot,[draft])));
+  assert.deepEqual(proposal.changes[0].fields.entrance.ids,['1'],'the proposal keeps what the contributor entered');
+  has(applyProposal(source,proposal,options).files[AREAS_PATH]);
   const store=new MemoryStore();
-  const result=await prepare({changes:[change],contexts:{[boss.id]:{arena:{x:3250,y:9952,plane:0},entrance:{x:3176,y:9904,plane:0}}},sources:{[boss.id]:['https://oldschool.runescape.wiki/w/Bryophyta']}},'1',new FakeGitHub(),store,env);
-  assert.equal((await store.get(result.id,'1')).after,after);
-  assert.deepEqual(result.states[boss.id].after.entrance.ids,['ObjectID.GB_MOSS_DOOR_IN']);
-  assert.deepEqual(draft.entrance.ids,['32534']);
+  const result=await prepare({...input,changes:[draftChange(draft)],contexts:{BOSS_GAMEVAL_TEST:{arena:{x:3200,y:3200,plane:0}}},sources:{BOSS_GAMEVAL_TEST:['https://oldschool.runescape.wiki/w/Gameval']}},'1',new FakeGitHub(),store,env);
+  has((await store.get(result.id,'1')).afterFiles[AREAS_PATH]);
+  assert.deepEqual(result.states.BOSS_GAMEVAL_TEST.after.entrance.ids,[constant]);
+});
+
+test('the shared-entrance rule sees a numeric ID and its constant as the same entrance',()=>{
+  const obor=snapshotAreas(snapshot).find(a=>a.id==='BOSS_OBOR');
+  const draft={...draftFromArea(obor),entrance:{...obor.entrance,ids:['32534']}};
+  assert.equal(exportProblem(snapshot,[draft]),'');
+  assert.match(exportProblem(snapshot,[draft],exportOptions(source)),/share the entrance ID/);
 });

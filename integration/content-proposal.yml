@@ -49,15 +49,15 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           BRANCH="content-editor/proposal-${GITHUB_RUN_ID}"
           git switch -c "$BRANCH"
-          git add src/main/java/com/escapecrystalnotify/EscapeCrystalNotifyRegion.java src/main/java/com/escapecrystalnotify/EscapeCrystalNotifyThresholdDefaults.java src/main/java/com/escapecrystalnotify/EscapeCrystalNotifyEncounters.java
-          git commit -m 'Update reviewed Escape Crystal boss coverage'
+          git add src/main/java/com/escapecrystalnotify/location/SupportedAreas.java
+          git commit -m 'Update reviewed Escape Crystal area coverage'
           gh auth setup-git
           git push origin "$BRANCH"
           cat > "$RUNNER_TEMP/pr-body.md" <<'BODY'
-          Adds or updates reviewed boss coverage from the content editor. Existing optional arguments are preserved unless the proposal explicitly replaces entrance or chunk settings.
+          Adds or updates reviewed areas from the content editor. Only the settings the proposal changes are rewritten; every other call, comment and rule in an entry is kept as written.
 
-          Validation: proposal schema and edited-entry baselines checked; Gradle build passed. Review the diff and confirm in-game instance coverage and entrance behavior before merging.
+          Validation: proposal fields, upstream conflicts and the area table rules checked; Gradle build passed. Review the diff and confirm in-game instance coverage and entrance behavior before merging.
 
           This PR uses GITHUB_TOKEN. Follow-on PR workflows may not run automatically; required validation ran in the proposal workflow. Repository-required status checks may still need a maintainer-triggered run.
           BODY
-          gh pr create --base master --head "$BRANCH" --title 'Update Escape Crystal boss coverage' --body-file "$RUNNER_TEMP/pr-body.md"
+          gh pr create --base master --head "$BRANCH" --title 'Update Escape Crystal area coverage' --body-file "$RUNNER_TEMP/pr-body.md"

@@ -1,8 +1,12 @@
 import {readFileSync} from 'node:fs';
 import {deflateSync} from 'node:zlib';
+import {readRaw} from '../src/core/plugin/read.mjs';
+import {buildChange,SCHEMA_HASH} from '../src/core/plugin/proposal.mjs';
+import {PROPOSAL_VERSION} from '../src/core/plugin/layout.mjs';
 export const snapshot=JSON.parse(readFileSync(new URL('../public/data/snapshot.json',import.meta.url)));
-export const change={id:'BOSS_PR_TEST',name:'PR test',regions:[12682],deathType:'UNSAFE',baseRaw:null};
-export const input={changes:[change],contexts:{[change.id]:{arena:{x:3179,y:8876,plane:0,source:'https://oldschool.runescape.wiki/w/Shellbane_Gryphon_Cave',revision:123}}},sources:{[change.id]:['https://oldschool.runescape.wiki/w/Shellbane_gryphon']}};
+/** A proposal change for a new boss, as the editor sends it. */
+export const change=buildChange(readRaw('BOSS_PR_TEST(boss("PR test").regions(12682))'),null);
+export const input={proposalVersion:PROPOSAL_VERSION,schemaHash:SCHEMA_HASH,changes:[change],contexts:{[change.id]:{arena:{x:3179,y:8876,plane:0,source:'https://oldschool.runescape.wiki/w/Shellbane_Gryphon_Cave',revision:123}}},sources:{[change.id]:['https://oldschool.runescape.wiki/w/Shellbane_gryphon']}};
 export const env={DEPLOYMENT_MODE:'test',TEST_TARGET_REPO:'test/plugin',BASE_BRANCH:'master'};
 export class MemoryStore{
   rows=new Map();locks=new Set();
@@ -16,8 +20,8 @@ export class MemoryStore{
   async unlock(id){this.locks.delete(id);}
 }
 export class FakeGitHub{
-  sha=snapshot.baseCommit;source=snapshot.source;calls=[];refs=new Map();prs=[];ready=true;failUpload=false;losePRResponse=false;counter=0;
-  async upstream(){return {sha:this.sha,tree:'tree-base',source:this.source};}
+  sha=snapshot.baseCommit;sources=snapshot.sources;calls=[];refs=new Map();prs=[];ready=true;failUpload=false;losePRResponse=false;counter=0;
+  async upstream(){return {sha:this.sha,tree:'tree-base',sources:this.sources};}
   async fork(){this.calls.push('fork');return 'contributor/plugin';}
   async optional(){return this.ready?{sha:this.sha}:null;}
   async blob(repo,content,encoding){this.calls.push(['blob',repo,content,encoding]);if(this.failUpload){this.failUpload=false;throw Error('Upload interrupted');}return {sha:`blob-${++this.counter}`};}

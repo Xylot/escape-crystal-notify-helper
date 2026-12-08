@@ -1,8 +1,46 @@
 export type Location = { entranceObjects?:{id:string;name?:string;x:number;y:number}[]; notificationChunks?:number[]; x:number; y:number; region:number; plane:number|null; mapId:string|null; role:string; caption:string; source:string; title:string; revision:number|null; verified:boolean;outline?:[number,number][][];pinX?:number;pinY?:number;icon?:string|null;mtype?:string|null;zoom?:number|null;markerSource?:string;tiles?:{version:string;mapId:number;plane:number} };
-export type EncounterMetadata = {canonicalId:string;recommendedSeconds:number;petIcon:string};
-export type Boss = { metadataBase?:EncounterMetadata;recommendedSeconds?:number|null;petIcon?:string; entranceEntry?:Boss; id:string; name:string; regions:number[]; deathType:string; regionType?:string; raw:string|null; optionalArgs:string[]; maps:Location[]; warnings:string[]; links:string[]; wikiTitle:string; area?:string;categories?:string[];locationTitles?:string[];supportedBy?:{id:string;name:string}[];supportKnown?:boolean;catalogRevision?:number;catalogSource?:string;locationsLoaded?:boolean };
-export type Entrance = {bossInstanced?:boolean;objectChunks?:Record<string,number[]>;overlay:string;direction:string;plane:string;objectType:string;ids:string[];chunks:number[];reviewed?:boolean};
-export type Draft = { entranceSetupProgress?:number; bossInstanced?:boolean; setupProgress?:number; metadataBase?:EncounterMetadata;recommendedSeconds?:number|null;petIcon?:string; editFlow?:'fresh'; entranceDangerous?:boolean|null; entranceNotifyChunks?:number[]; entranceBaseRaw?:string|null; regionType?:string; id:string; name:string; regions:number[]; deathType:string; baseRaw:string|null; reviewed?:boolean; entrance?:Entrance; entranceOverlay?:string; chunks?:number[]; entranceRegion?:number; entrancePlane?:number };
-export type Snapshot = { pluginFetchedAt?:string|null;wikiFetchedAt?:string|null;metadataSources?:Record<string,string>; version:number; generatedAt:string|null; baseCommit:string|null; source:string; entries:Boss[]; candidates:Boss[]; dungeons?:Boss[]; warnings:string[];catalog?:{source:string;revision:number;count:number;fetchedAt:string} };
+
+export type AreaType = 'BOSS'|'RAID'|'DUNGEON'|'MINIGAME';
+export type DeathType = 'ALL_HARDCORE'|'GROUP_HARDCORE_ONLY'|'SAFE';
+export type EntranceKind = 'OBJECT'|'NPC'|'OBJECT_OR_NPC';
+export type EntranceLayout = 'inside'|'dangerous'|'lobby';
+/** A builder call the helper shows but keeps as written. */
+export type Rule = {chain:string;method:string;label:string;args:(string|number)[];text:string;description:string|null};
+export type Preserved = {chain:string;method:string|null;text:string};
+
+export type AreaEntrance = {
+  kind:EntranceKind; ids:string[]; regions:number[]; warnChunks:number[]|null; foundInChunks:number[]|null;
+  onlyEntranceWarns:boolean; prioritized:boolean; overlayText:boolean; sharedText:boolean;
+  direction:string|null; plane:number|null; onlyInRegions:number[]|null;
+  rules?:Rule[]; preserved?:Preserved[]; locked?:string[];
+};
+/** The fields of an area the helper can edit; see src/core/plugin/schema.mjs. */
+export type AreaFields = {
+  name:string; deathType:DeathType; regions:number[]; warnChunks:number[]|null; excludeChunks:number[];
+  planeAll:number|null; planeByRegion:Record<string,number>; onlyInInstance:boolean; teleportDisabled:boolean;
+  untilQuest:string|null; icon:string|null; crystalLimit:number|null; entrance:AreaEntrance|null;
+};
+/** One entry of the plugin's area table. */
+export type Area = AreaFields & {
+  id:string; type:AreaType; raw:string; safeguard:{name:string;lobby:number[];text:string}|null;
+  rules:Rule[]; preserved:Preserved[]; locked:string[]; safeRule?:boolean;
+};
+export type Draft = AreaFields & {
+  id:string; type:AreaType; baseRaw:string|null;
+  editFlow?:'fresh'; setupProgress?:number; entranceSetupProgress?:number; objectChunks?:Record<string,number[]>;
+  entranceViewPlane?:number; needsReview?:boolean; layoutChoice?:EntranceLayout;
+};
+/** A library row: a wiki encounter, a plugin area, or both. */
+export type Boss = {
+  id:string; type:AreaType; name:string; wikiTitle:string; entry:Area|null; regions:number[];
+  maps:Location[]; warnings:string[]; links:string[]; categories?:string[]; locationTitles?:string[];
+  supportedBy?:{id:string;name:string}[]; supportKnown?:boolean; wikiArea?:string; raidTitle?:string;
+  catalogRevision?:number; catalogSource?:string; locationsLoaded?:boolean;
+};
+export type Snapshot = {
+  version:number; format?:string; generatedAt:string|null; pluginFetchedAt?:string|null; wikiFetchedAt?:string|null;
+  baseCommit:string|null; sources:Record<string,string>; candidates:Boss[]; dungeons?:Boss[]; warnings:string[];
+  catalog?:{source:string;revision:number;count:number;fetchedAt:string};
+};
 
 export type EvidenceContexts = Record<string, { arena?: Location; entrance?: Location; entranceImage?: string|null }>;

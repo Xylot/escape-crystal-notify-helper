@@ -93,7 +93,7 @@
 .edit-map-layout .pane-tools { flex-wrap:wrap; }
 .edit-area-fields p { font-size:13px; color:var(--muted); }
 .edit-entrance-tabs { display:flex; gap:8px; padding:0 24px 18px; border-bottom:1px solid var(--line); }
-.edit-entrance-tabs [aria-pressed=true] { background:var(--selected); border-color:var(--accent); color:var(--accent); }
+.edit-entrance-tabs [aria-selected=true] { background:var(--selected); border-color:var(--accent); color:var(--accent); }
 .edit-priority { margin:24px; max-width:480px; }
 .edit-priority small { font-size:12px; color:var(--muted); font-weight:400; }
 .edit-session .entrance-object-studio { padding:24px; }
