@@ -3,7 +3,7 @@ import {applyProposal, SCHEMA_HASH} from '../src/core/plugin/proposal.mjs';
 import {PLUGIN_REPO, AREAS_PATH, FORMAT, PROPOSAL_VERSION} from '../src/core/plugin/layout.mjs';
 import {proposalPatch} from '../src/core/patch.mjs';
 import {exportOptions} from '../src/core/export-options.mjs';
-import { cleanChanges, evidencePlan, panelSize, stableJSON } from '../src/core/pr-evidence.mjs';
+import { cleanChanges, evidencePlan, panelLook, panelSize, RENDER_VERSION, stableJSON } from '../src/core/pr-evidence.mjs';
 import {proposalStates} from '../src/core/pr-states.mjs';
 import { digest, HttpError, validatePNG, validatePixels } from './security.mjs';
 import { cleanPresentation, defaultPRText } from '../src/core/pr-presentation.mjs';
@@ -37,7 +37,7 @@ export function prBody(record,introduction,images){
 const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function publicRecord(r){
   const images=Object.fromEntries(r.evidence.panels.map(p=>[p.id,r.evidenceCommit?`https://raw.githubusercontent.com/${r.fork}/${r.evidenceCommit}/${p.id}.png`:`evidence://${p.id}`]));
-  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,warnings:r.warnings??[],evidence:r.evidence,presentation:r.presentation,title:r.title,introduction:r.introduction,body:r.states&&r.changes.every(c=>c.action)?prBody(r,r.introduction,images):r.body??'',status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
+  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,warnings:r.warnings??[],evidence:r.evidence,presentation:r.presentation,reused:Object.fromEntries(Object.entries(r.reuse??{}).map(([id,image])=>[id,image.url])),title:r.title,introduction:r.introduction,body:r.states&&r.changes.every(c=>c.action)?prBody(r,r.introduction,images):r.body??'',status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
 }
 
 function prReference(pr){
@@ -109,8 +109,23 @@ export async function prepare(input,owner,gh,store,env){
   const fingerprint=await digest(revision+base.sha+(update?.head??'')+submitted.map(r=>r.id).sort().join(',')),existing=await store.byFingerprint(owner,fingerprint);
   if(existing)return publicRecord(await refreshPR(existing,gh,store));
   const names=Object.fromEntries(Object.entries(states).map(([id,pair])=>[id,stateName(pair)]));
-  const record={id:crypto.randomUUID(),branchPrefix:BRANCH_PREFIX,owner,revision,fingerprint,repo,branch,base,afterFiles,changes,states,warnings:applied.warnings.map(w=>w.message),evidence,presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation,names),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
+  const reuse=update?await reusableImages(candidate.old,evidence.panels,gh):{};
+  const record={id:crypto.randomUUID(),branchPrefix:BRANCH_PREFIX,owner,revision,fingerprint,repo,branch,base,afterFiles,changes,states,warnings:applied.warnings.map(w=>w.message),evidence,renderVersion:RENDER_VERSION,...(Object.keys(reuse).length?{reuse}:{}),presentation,patch:proposalPatch(sources,afterFiles),...defaultPRText(changes,presentation,names),...(update?{update,title:candidate.old.title,introduction:candidate.old.introduction}:{}),status:'prepared'};
   return publicRecord(await store.create(record));
+}
+
+// An update only renders screenshots that changed. One that looks exactly like a
+// screenshot of the PR it updates reuses that image, which is already in the fork.
+async function reusableImages(old,panels,gh){
+  if(old.renderVersion!==RENDER_VERSION||!old.evidenceCommit||!old.imageBlobs||!old.fork)return {};
+  // The old evidence branch keeps those images; without it they may be gone.
+  if(!await gh.optional(`/repos/${old.fork}/git/ref/heads/${submissionBranches(old).evidence}`))return {};
+  const previous=new Map(old.evidence.panels.map(p=>[panelLook(p),p])),reuse={};
+  for(const panel of panels){
+    const prior=previous.get(panelLook(panel)),sha=prior&&old.imageBlobs[prior.id];
+    if(sha)reuse[panel.id]={sha,url:`https://raw.githubusercontent.com/${old.fork}/${old.evidenceCommit}/${prior.id}.png`};
+  }
+  return reuse;
 }
 
 // Branches in the contributor's fork. Each submission records its prefix, so one
@@ -153,9 +168,10 @@ export async function submit(id,input,owner,login,gh,store){
     if(current.sha!==r.base.sha)throw new HttpError(409,'Upstream changed. Prepare and review a fresh preview before creating the PR.');
     if(typeof input.title!=='string'||!input.title.trim()||input.title.length>200||/[\r\n\x00-\x1f]/.test(input.title))throw new HttpError(400,'Enter a PR title of 1–200 characters.');
     if(typeof input.introduction!=='string'||input.introduction.length>6000)throw new HttpError(400,'Keep the introduction under 6,000 characters.');
-    if(!Array.isArray(input.images)||input.images.length!==r.evidence.panels.length)throw new HttpError(400,'Generate every screenshot before submitting.');
+    const rendered=r.evidence.panels.filter(p=>!r.reuse?.[p.id]);
+    if(!Array.isArray(input.images)||input.images.length!==rendered.length)throw new HttpError(400,'Generate every screenshot before submitting.');
     const images=new Map();let bytes=0;
-    for(const image of input.images){const p=r.evidence.panels.find(p=>p.id===image.id);if(!p||images.has(image.id))throw new HttpError(400,'Unexpected or duplicate screenshot.');const decoded=validatePNG(image.png,panelSize(p));await validatePixels(decoded,panelSize(p));bytes+=decoded.length;images.set(image.id,image.png);}
+    for(const image of input.images){const p=rendered.find(p=>p.id===image.id);if(!p||images.has(image.id))throw new HttpError(400,'Unexpected or duplicate screenshot.');const decoded=validatePNG(image.png,panelSize(p));await validatePixels(decoded,panelSize(p));bytes+=decoded.length;images.set(image.id,image.png);}
     if(bytes>16000000)throw new HttpError(413,'Screenshots exceed 16 MB. Split this into smaller PRs.');
     const imageHash=await digest(stableJSON(input.images));
     if(r.imageHash&&r.imageHash!==imageHash)throw new HttpError(409,'The screenshot set changed after submission began. Restore the submitted preview or prepare a new draft revision.');
@@ -167,7 +183,7 @@ export async function submit(id,input,owner,login,gh,store){
     if(!r.evidenceCommit){
       const entries=[];
       r.imageBlobs??={};
-      for(const panel of r.evidence.panels){if(!r.imageBlobs[panel.id]){r.imageBlobs[panel.id]=(await gh.blob(r.fork,images.get(panel.id),'base64')).sha;await store.save(r);}entries.push({path:`${panel.id}.png`,mode:'100644',type:'blob',sha:r.imageBlobs[panel.id]});}
+      for(const panel of r.evidence.panels){if(!r.imageBlobs[panel.id]){r.imageBlobs[panel.id]=r.reuse?.[panel.id]?.sha??(await gh.blob(r.fork,images.get(panel.id),'base64')).sha;await store.save(r);}entries.push({path:`${panel.id}.png`,mode:'100644',type:'blob',sha:r.imageBlobs[panel.id]});}
       const manifest=await gh.blob(r.fork,JSON.stringify({submission:r.id,revision:r.revision,base:r.base.sha,evidence:r.evidence,presentation:r.presentation,states:r.states},null,2));
       entries.push({path:'manifest.json',mode:'100644',type:'blob',sha:manifest.sha});
       const tree=await gh.tree(r.fork,entries);r.evidenceCommit=(await gh.commit(r.fork,tree.sha,[],`Map evidence for ${r.title}`)).sha;await store.save(r);
