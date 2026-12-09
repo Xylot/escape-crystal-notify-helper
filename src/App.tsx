@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {inTab,readNotPlanned,readPageSize,firstLimit,NOT_PLANNED_STORAGE,PAGE_SIZE_STORAGE} from './core/library-view.mjs';
 import AreaEditor,{type GuidedStep} from './AreaEditor';
 import EncounterEditor,{type EditNavigationGuard} from './EncounterEditor';
 import ReviewQueue from './ReviewQueue';
@@ -57,6 +58,16 @@ export default function App() {
   const [prIds,setPRIds]=useState<string[]|null>(null),[prEnabled,setPREnabled]=useState(false);
   const [evidenceContexts,setEvidenceContexts]=useState<EvidenceContexts>(()=>{try{return JSON.parse(localStorage.getItem('escape-crystal-evidence:v1')||'{}');}catch{return {};}});
   useEffect(()=>{try{localStorage.setItem('escape-crystal-evidence:v1',JSON.stringify(evidenceContexts));}catch{/* Contexts only help screenshots. */}},[evidenceContexts]);
+  // The library keeps its place while an area is open: how many cards show, their order and layout, and the scroll position.
+  const [notPlanned,setNotPlanned]=useState<string[]>(()=>readNotPlanned(localStorage));
+  useEffect(()=>{try{localStorage.setItem(NOT_PLANNED_STORAGE,JSON.stringify(notPlanned));}catch{/* Only hides cards. */}},[notPlanned]);
+  const [pageSize,setPageSizeState]=useState(()=>readPageSize(localStorage)),[libraryLimit,setLibraryLimit]=useState(()=>firstLimit(readPageSize(localStorage)));
+  useEffect(()=>{try{localStorage.setItem(PAGE_SIZE_STORAGE,String(pageSize));}catch{/* Falls back to the default. */}},[pageSize]);
+  const [librarySort,setLibrarySort]=useState('name'),[libraryLayout,setLibraryLayout]=useState<'grid'|'list'>('grid');
+  const libraryScroll=useRef<number|null>(null);
+  // A larger page size shows more at once; a smaller one keeps the cards already shown.
+  function setPageSize(size:number){setPageSizeState(size);setLibraryLimit(limit=>Number.isFinite(limit)?Math.max(limit,firstLimit(size)):firstLimit(size));}
+  function toggleNotPlanned(id:string){setNotPlanned(ids=>ids.includes(id)?ids.filter(other=>other!==id):[...ids,id]);}
   useEffect(()=>{
     if(!PR_API)return;
     prJSON('/config').then(c=>{const current=c.enabled&&c.proposalVersion===PROPOSAL_VERSION&&c.schemaHash===SCHEMA_HASH;setPREnabled(current);if(c.enabled&&!current)setNotice('The pull request service runs a different helper version, so pull requests are off for now. Downloads still work.');}).catch(()=>{});
@@ -115,8 +126,11 @@ export default function App() {
   const categories=[...new Set(bosses.flatMap(b=>b.categories??[]))].sort();
   // A search or a collection reaches every row; otherwise the default view applies.
   const query=search.trim();
-  const filtered=bosses.filter(b=>(filter==='drafts'||category!=='all'||!!query||inDefaultView(b))&&matchesQuery(b,query)&&(category==='all'||b.categories?.includes(category))&&(filter==='all'||filter==='supported'&&supported(b)||filter==='new'&&!supported(b)||filter==='drafts'&&drafts[b.id]||filter==='unresolved'&&!b.maps.length&&!b.entry));
-  const otherMatches=query&&!filtered.length?bosses.filter(b=>matchesQuery(b,query)).length:0;
+  const notPlannedIds=useMemo(()=>new Set(notPlanned),[notPlanned]);
+  const filtered=bosses.filter(b=>(filter==='drafts'||filter==='notPlanned'||category!=='all'||!!query||inDefaultView(b))&&matchesQuery(b,query)&&(category==='all'||b.categories?.includes(category))&&inTab({filter,supported:supported(b),draft:!!drafts[b.id],hasMaps:!!b.maps.length,hasEntry:!!b.entry,notPlanned:notPlannedIds.has(b.id)}));
+  const notPlannedCount=bosses.filter(b=>notPlannedIds.has(b.id)&&!supported(b)).length;
+  // Not-planned encounters stay out of the "other tabs" count: All encounters doesn't show them.
+  const otherMatches=query&&!filtered.length?bosses.filter(b=>matchesQuery(b,query)&&!(notPlannedIds.has(b.id)&&!supported(b))).length:0;
   const changes=Object.values(drafts).filter(d=>!encounterExclusion(d));
 
   const workspace=():Workspace=>({drafts,evidenceContexts});
@@ -151,9 +165,12 @@ export default function App() {
   function deleteDrafts(ids:string[]){const next=discardEncounters(workspace(),ids);commit(next.drafts,next.evidenceContexts);restore(next);}
   function undo(){if(!past.length)return;setFuture(f=>[workspace(),...f]);restore(past.at(-1)!);setPast(p=>p.slice(0,-1));}
   function redo(){if(!future.length)return;setPast(p=>[...p.slice(-49),workspace()]);restore(future[0]);setFuture(f=>f.slice(1));}
-  function select(b:Boss){setView('editor');setActive(b.id);setStep(guidedSteps(b)[0] as GuidedStep);window.scrollTo({top:0});if(!b.entry&&!b.maps.length&&!b.locationsLoaded&&!busy)void loadLocations(b);}
+  function select(b:Boss){if(view==='discover')libraryScroll.current=window.scrollY;setView('editor');setActive(b.id);setStep(guidedSteps(b)[0] as GuidedStep);window.scrollTo({top:0});if(!b.entry&&!b.maps.length&&!b.locationsLoaded&&!busy)void loadLocations(b);}
   function openImport(){setImportKind(AREA_TYPES.find(t=>t.collection===category)?.type as AreaType??'BOSS');setInput('');setPaste('');setModal(true);}
-  function navigateLibrary(nextFilter='new'){setView('discover');setFilter(nextFilter);setSearch('');setCategory('all');window.scrollTo({top:0});}
+  /** Back to the library where it was left, rather than its top. */
+  function backToLibrary(){setView('discover');if(libraryScroll.current===null)window.scrollTo({top:0});}
+  useLayoutEffect(()=>{if(view==='discover'&&libraryScroll.current!==null){window.scrollTo({top:libraryScroll.current});libraryScroll.current=null;}},[view]);
+  function navigateLibrary(nextFilter='new'){libraryScroll.current=null;setView('discover');setFilter(nextFilter);setSearch('');setCategory('all');window.scrollTo({top:0});}
   async function run(label:string,fn:()=>Promise<void>){setBusy(label);setNotice('');try{await fn();}catch(e){setNotice((e as Error).message);}finally{setBusy('');}}
   async function sync(){await run('Syncing the plugin',async()=>{
     const get=async(url:string)=>{const r=await fetch(url,{signal:AbortSignal.timeout(20000)});if(r.status===404)return null;if(!r.ok)throw new Error(`GitHub returned ${r.status}. Your saved plugin copy and drafts are unchanged.`);return r;};
@@ -213,9 +230,9 @@ export default function App() {
     {notice&&<div className="notice" role="status">{notice.message}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
     {busy&&<div className="busy" role="status">{busy}…</div>}
     <main inert={blocked} id="main-content" tabIndex={-1} className={`workspace ${view==='discover'?'discovery-workspace':'editor-workspace'}`}>
-      {view==='discover'?<Discovery bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} ready={ready} otherMatches={otherMatches}/>
-      :boss&&draft&&existingEditor?<EncounterEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} onApply={applyEdit} update={update} context={evidenceContexts[boss.id]??{}} onBack={()=>{setView('discover');window.scrollTo({top:0});}} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onLoad={()=>loadLocations()} onError={setNotice} onCreatePR={prEnabled?openPR:undefined} onExport={exportData} registerGuard={registerEditGuard} onStartFresh={startFresh}/>
-      :boss&&draft?<AreaEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} step={step} setStep={setStep} update={update} onLoad={()=>loadLocations()} onError={setNotice} onBack={()=>{setView('discover');window.scrollTo({top:0});}} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onCreatePR={prEnabled?openPR:undefined} context={evidenceContexts[boss.id]} onContext={saveContext} onImage={id=>setEvidenceContexts(previous=>({...previous,[boss.id]:{...previous[boss.id],entranceImage:id}}))} onExport={exportData} bosses={bosses} onSelect={select}/>
+      {view==='discover'?<Discovery bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} notPlanned={notPlannedIds} notPlannedCount={notPlannedCount} onToggleNotPlanned={toggleNotPlanned} pageSize={pageSize} setPageSize={setPageSize} limit={libraryLimit} setLimit={setLibraryLimit} sort={librarySort} setSort={setLibrarySort} layout={libraryLayout} setLayout={setLibraryLayout} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} ready={ready} otherMatches={otherMatches}/>
+      :boss&&draft&&existingEditor?<EncounterEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} onApply={applyEdit} update={update} context={evidenceContexts[boss.id]??{}} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onLoad={()=>loadLocations()} onError={setNotice} onCreatePR={prEnabled?openPR:undefined} onExport={exportData} registerGuard={registerEditGuard} onStartFresh={startFresh}/>
+      :boss&&draft?<AreaEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} step={step} setStep={setStep} update={update} onLoad={()=>loadLocations()} onError={setNotice} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onCreatePR={prEnabled?openPR:undefined} context={evidenceContexts[boss.id]} onContext={saveContext} onImage={id=>setEvidenceContexts(previous=>({...previous,[boss.id]:{...previous[boss.id],entranceImage:id}}))} onExport={exportData} bosses={bosses} onSelect={select}/>
       :<p className="empty">Loading…</p>}
     </main>
     {help&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="help-title" className="modal"><button className="close" onClick={()=>setHelp(false)} aria-label="Close guide">×</button><div className="eyebrow">THE CONTRIBUTOR’S FIELD GUIDE</div><h2 id="help-title">Give an area an escape plan.</h2><div className="guide-step"><Icon name="compass"/><div><h3>Find an area</h3><p>Pick a boss, raid, dungeon or minigame that needs coverage, or add a page from the OSRS Wiki.</p></div></div><div className="guide-step"><Icon name="map"/><div><h3>Mark it on the map</h3><p>Answer a few questions, choose the regions, then show how players get in. Check death rules and locations in game.</p></div></div><div className="guide-step"><Icon name="check"/><div><h3>Review and share</h3><p>Use Review changes to download a proposal or patch for the maintainer, or open a pull request.</p></div></div><p className="guide-note">Drafts stay in this browser. Download a proposal to keep a copy. Nothing is sent automatically.</p><button className="primary wide" onClick={()=>{setHelp(false);navigateLibrary();}}>Find an area <Icon name="arrow" size={16}/></button></section></div>}

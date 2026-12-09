@@ -2222,3 +2222,16 @@ button,input:not([type=checkbox]),select,summary {
 /* The PR status and buttons stay at the bottom of the dialog while the preview above them scrolls. */
 .pr-composer>.pr-actions{position:sticky;bottom:-32px;z-index:1;margin:24px -32px -32px;padding:16px 32px 24px;background:#fff;box-shadow:0 -10px 16px -14px #0004}
 @media(max-width:650px){.pr-composer>.pr-actions{bottom:-20px;margin:20px -20px -20px;padding:12px 20px 16px}}
+/* Library cards: an encounter can be set aside as not planned from its card. */
+.discovery-item{position:relative;display:grid;min-width:0}
+.discovery-item>.discovery-card{height:100%}
+.card-plan-toggle{position:absolute;top:var(--space-4);right:var(--space-4);z-index:1;min-height:28px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:var(--text-meta);font-weight:500;opacity:.85}
+.card-plan-toggle:hover,.card-plan-toggle:focus-visible{opacity:1;color:var(--ink);border-color:#b8a8d9}
+.discovery-item:hover .card-plan-toggle{opacity:1}
+.list-layout .card-plan-toggle{top:50%;transform:translateY(-50%)}
+.list-layout .discovery-item:has(.card-plan-toggle) .discovery-card{padding-right:132px}
+.page-size-filter{width:116px}.page-size-filter select{width:100%}
+.load-more-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+@media(max-width:1100px){.library-toolbar .page-size-filter{width:100%;min-width:0}}
+@media(max-width:1100px){.library-toolbar{grid-template-columns:minmax(0,1fr) 150px 116px auto}}
+@media(max-width:800px){.library-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}}
