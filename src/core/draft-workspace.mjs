@@ -12,3 +12,8 @@ export function discardEncounter(workspace, id) {
   }
   return { drafts, evidenceContexts };
 }
+
+/** Discard several drafts at once, as one step to undo. */
+export function discardEncounters(workspace, ids) {
+  return ids.reduce(discardEncounter, workspace);
+}
