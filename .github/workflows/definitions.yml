@@ -70,16 +70,12 @@ jobs:
           gh auth setup-git
           # Never force-push main or silently rebase onto untested concurrent code.
           git push origin HEAD:main
-      - name: Deploy matching PR backend
-        if: steps.tables.outputs.changed == 'true' || inputs.redeploy == true
-        run: npm run worker:deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Publish matching frontend
+      - name: Publish matching frontend and PR backend
         if: steps.tables.outputs.changed == 'true' || inputs.redeploy == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # GITHUB_TOKEN commits do not trigger a new push workflow.
+          # GITHUB_TOKEN commits do not trigger a new push workflow. The Pages
+          # workflow deploys the PR backend, then the website.
           gh workflow run pages.yml --ref main
-          echo 'Validated the released definitions, deployed the PR backend, and started website publication.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Validated the released definitions and started publishing the PR backend and website.' >> "$GITHUB_STEP_SUMMARY"
