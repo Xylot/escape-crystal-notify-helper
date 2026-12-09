@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discardEncounter } from '../src/core/draft-workspace.mjs';
+import { discardEncounter, discardEncounters } from '../src/core/draft-workspace.mjs';
+import { addedUpstream, draftFromArea, newDraft } from '../src/core/drafts.mjs';
+import { readTable } from '../src/core/plugin/read.mjs';
+import { AREAS_PATH } from '../src/core/plugin/layout.mjs';
+import { snapshot } from './pr-fixtures.mjs';
 
 test('discard removes saved manual maps that could seed the next draft', () => {
   const before = {
@@ -28,4 +32,23 @@ test('discard retains the independent entrance image preference, including no im
     } }, 'BOSS_FIRST');
     assert.deepEqual(discarded.evidenceContexts.BOSS_FIRST, { entranceImage });
   }
+});
+
+test('new drafts for areas the plugin has since added are found, and only those', () => {
+  const existing = readTable(snapshot.sources[AREAS_PATH]).areas[0];
+  const stale = newDraft({ id: existing.id, type: existing.type, name: existing.name });
+  const fresh = newDraft({ id: 'BOSS_NOT_IN_THE_PLUGIN', type: 'BOSS', name: 'Not in the plugin' });
+  const edit = draftFromArea(existing);
+  assert.deepEqual(addedUpstream(snapshot, [stale, fresh, edit]).map(d => d.id), [existing.id]);
+  assert.deepEqual(addedUpstream({ ...snapshot, sources: {} }, [stale]), []);
+});
+
+test('discarding several drafts drops each with its map selections', () => {
+  const before = {
+    drafts: { A: { id: 'A' }, B: { id: 'B' }, C: { id: 'C' } },
+    evidenceContexts: { A: { arena: { region: 1 } }, B: { entranceImage: 'kept' } },
+  };
+  const after = discardEncounters(before, ['A', 'B']);
+  assert.deepEqual(Object.keys(after.drafts), ['C']);
+  assert.deepEqual(after.evidenceContexts, { B: { entranceImage: 'kept' } });
 });

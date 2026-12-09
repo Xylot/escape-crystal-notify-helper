@@ -1,4 +1,4 @@
-import {readRaw, emptyEntrance} from './plugin/read.mjs';
+import {readRaw, readTable, emptyEntrance} from './plugin/read.mjs';
 import {writeEntry} from './plugin/write.mjs';
 import {buildChange, buildProposal, applyProposal, diffFields, fieldValues} from './plugin/proposal.mjs';
 import {AREA_KEYS} from './plugin/validate.mjs';
@@ -158,6 +158,19 @@ export function exportProblem(snapshot, drafts, options = {}) {
     applyProposal(source, buildProposal({baseCommit: snapshot.baseCommit ?? ZERO_COMMIT, changes: drafts.map(draftChange)}), options);
     return '';
   } catch (error) { return error.message; }
+}
+
+/**
+ * New-area drafts whose area the plugin now has, added since the draft was
+ * started. They can't be exported as new areas any more.
+ * @template {{id: string, baseRaw?: string|null}} T @param {any} snapshot @param {T[]} drafts @returns {T[]}
+ */
+export function addedUpstream(snapshot, drafts) {
+  const source = snapshot.sources?.[AREAS_PATH] ?? null;
+  if (!source) return [];
+  let ids;
+  try { ids = new Set(readTable(source).areas.map(area => area.id)); } catch { return []; }
+  return drafts.filter(draft => !draft.baseRaw && ids.has(draft.id));
 }
 
 /** Warnings, such as a crystal limit that has no effect, for drafts that are otherwise ready. */

@@ -15,7 +15,7 @@ import {fetchLocationCatalog,distinctLocations} from './core/locations.mjs';
 import {fetchBossCatalog} from './core/catalog.mjs';
 import {createLibraryResolver,encounterExclusion,isSupported,inDefaultView,matchesQuery} from './core/library.mjs';
 import {suggestedArenaRegions} from './core/encounter.mjs';
-import {discardEncounter} from './core/draft-workspace.mjs';
+import {discardEncounter,discardEncounters} from './core/draft-workspace.mjs';
 import {draftFromArea,newDraft,freshDraft,mergeDraft,unchanged,draftProposal,exportProblem} from './core/drafts.mjs';
 import {migrateWorkspace} from './core/migrations/drafts-v1.mjs';
 import {migrateAreaIds} from './core/migrations/area-ids.mjs';
@@ -148,6 +148,7 @@ export default function App() {
     if(!boss.maps.length&&!boss.locationsLoaded&&!busy)void loadLocations(boss);
   }
   function deleteDraft(id:string){const next=discardEncounter(workspace(),id);commit(next.drafts,next.evidenceContexts);restore(next);}
+  function deleteDrafts(ids:string[]){const next=discardEncounters(workspace(),ids);commit(next.drafts,next.evidenceContexts);restore(next);}
   function undo(){if(!past.length)return;setFuture(f=>[workspace(),...f]);restore(past.at(-1)!);setPast(p=>p.slice(0,-1));}
   function redo(){if(!future.length)return;setPast(p=>[...p.slice(-49),workspace()]);restore(future[0]);setFuture(f=>f.slice(1));}
   function select(b:Boss){setView('editor');setActive(b.id);setStep(guidedSteps(b)[0] as GuidedStep);window.scrollTo({top:0});if(!b.entry&&!b.maps.length&&!b.locationsLoaded&&!busy)void loadLocations(b);}
@@ -219,7 +220,7 @@ export default function App() {
     </main>
     {help&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="help-title" className="modal"><button className="close" onClick={()=>setHelp(false)} aria-label="Close guide">×</button><div className="eyebrow">THE CONTRIBUTOR’S FIELD GUIDE</div><h2 id="help-title">Give an area an escape plan.</h2><div className="guide-step"><Icon name="compass"/><div><h3>Find an area</h3><p>Pick a boss, raid, dungeon or minigame that needs coverage, or add a page from the OSRS Wiki.</p></div></div><div className="guide-step"><Icon name="map"/><div><h3>Mark it on the map</h3><p>Answer a few questions, choose the regions, then show how players get in. Check death rules and locations in game.</p></div></div><div className="guide-step"><Icon name="check"/><div><h3>Review and share</h3><p>Use Review changes to download a proposal or patch for the maintainer, or open a pull request.</p></div></div><p className="guide-note">Drafts stay in this browser. Download a proposal to keep a copy. Nothing is sent automatically.</p><button className="primary wide" onClick={()=>{setHelp(false);navigateLibrary();}}>Find an area <Icon name="arrow" size={16}/></button></section></div>}
     {modal&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="import-title" className="modal"><button className="close" onClick={()=>setModal(false)} aria-label="Close">×</button><div className="eyebrow">ADD AN AREA</div><h2 id="import-title">Start from a wiki page</h2><p>The page’s maps become location suggestions.</p><label className="field">What is it?<select value={importKind} onChange={e=>setImportKind(e.target.value as AreaType)}>{AREA_TYPES.map(t=><option key={t.type} value={t.type}>{t.label}{t.authorEntrance?'':' · regions and chunks only'}</option>)}</select></label><label className="field">Wiki title or link<input autoFocus value={input} onChange={e=>setInput(e.target.value)} placeholder="Shellbane gryphon"/></label><details><summary>Paste the page’s wikitext instead</summary><p className="muted">Use this if your browser blocks requests to the wiki.</p><textarea aria-label="Wikitext" rows={8} value={paste} onChange={e=>setPaste(e.target.value)} placeholder="{{Map|x=3179|y=8876}}"/></details><button className="primary wide" disabled={!!busy||!input.trim()} onClick={doImport}>{busy||'Add area →'}</button></section></div>}
-    {review&&<ReviewQueue onDelete={deleteDraft} onUndoDelete={undo} drafts={changes} snapshot={snapshot} onClose={()=>setReview(false)} onEdit={id=>{const target=bosses.find(b=>b.id===id);if(target){select(target);setStep('review');setReview(false);}}} onExport={exportData} onCreatePR={prEnabled?openPR:undefined}/>}
+    {review&&<ReviewQueue onDelete={deleteDraft} onDeleteMany={deleteDrafts} onUndoDelete={undo} drafts={changes} snapshot={snapshot} onClose={()=>setReview(false)} onEdit={id=>{const target=bosses.find(b=>b.id===id);if(target){select(target);setStep('review');setReview(false);}}} onExport={exportData} onCreatePR={prEnabled?openPR:undefined}/>}
     {prIds&&ready&&<PRComposer drafts={changes.filter(d=>prIds.includes(d.id))} bosses={bosses} contexts={evidenceContexts} onClose={()=>setPRIds(null)}/>}
   </div>;
 }
