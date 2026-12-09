@@ -1,4 +1,6 @@
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {LINKS_STORAGE,readLinks,applyLinks,linkSuggestions} from './core/area-links.mjs';
+import LinkAreaDialog from './LinkAreaDialog';
 import {inTab,readNotPlanned,readPageSize,firstLimit,NOT_PLANNED_STORAGE,PAGE_SIZE_STORAGE} from './core/library-view.mjs';
 import AreaEditor,{type GuidedStep} from './AreaEditor';
 import EncounterEditor,{type EditNavigationGuard} from './EncounterEditor';
@@ -67,6 +69,9 @@ export default function App() {
   const libraryScroll=useRef<number|null>(null);
   // A larger page size shows more at once; a smaller one keeps the cards already shown.
   function setPageSize(size:number){setPageSizeState(size);setLibraryLimit(limit=>Number.isFinite(limit)?Math.max(limit,firstLimit(size)):firstLimit(size));}
+  const [links,setLinks]=useState<Record<string,string>>(()=>readLinks(localStorage)),[linkTarget,setLinkTarget]=useState<Boss|null>(null);
+  useEffect(()=>{try{localStorage.setItem(LINKS_STORAGE,JSON.stringify(links));}catch{/* Only changes how rows read. */}},[links]);
+  function linkArea(rowId:string,areaId:string|null){setLinks(current=>{const next={...current};if(areaId)next[rowId]=areaId;else delete next[rowId];return next;});}
   function toggleNotPlanned(id:string){setNotPlanned(ids=>ids.includes(id)?ids.filter(other=>other!==id):[...ids,id]);}
   useEffect(()=>{
     if(!PR_API)return;
@@ -118,7 +123,7 @@ export default function App() {
   const [areas,areaError]=useMemo<[Area[],string]>(()=>{try{return [snapshotAreas(snapshot),''];}catch(e){return [[],(e as Error).message];}},[snapshot.sources]);
   useEffect(()=>{if(areaError)setNotice(`The plugin’s area table couldn’t be read: ${areaError}. Sync the plugin, or reload once the helper is updated.`);},[areaError]);
   const resolveLibrary=useMemo(()=>{const listed=[...snapshot.candidates,...(snapshot.dungeons??[])];return createLibraryResolver([...listed,...distinctLocations(snapshot.locations,listed,areas)],imports,areas);},[snapshot.candidates,snapshot.dungeons,snapshot.locations,areas,imports]);
-  const bosses=useMemo(()=>resolveLibrary(drafts) as Boss[],[resolveLibrary,drafts]);
+  const bosses=useMemo(()=>applyLinks(resolveLibrary(drafts) as Boss[],links,areas),[resolveLibrary,drafts,links,areas]);
   const boss=bosses.find(b=>b.id===active)??bosses[0];
   const draft=useMemo(()=>boss?drafts[boss.id]??draftOf(boss):null,[boss,drafts]);
   const supported=(b:Boss)=>isSupported(b);
@@ -215,7 +220,7 @@ export default function App() {
     if(kind==='copy')navigator.clipboard.writeText(JSON.stringify(proposal)).then(()=>setNotice('Copied the proposal. Paste it into the plugin’s contribution workflow.')).catch(()=>setNotice('The clipboard isn’t available. Download the proposal instead.'));
   }catch(e){setNotice((e as Error).message);}}
 
-  const blocked=modal||review||help||!!prIds;
+  const blocked=modal||review||help||!!prIds||!!linkTarget;
   const existingEditor=!!draft?.baseRaw&&draft.editFlow!=='fresh';
   return <div className={`app-shell ${view==='editor'?'authoring-view':''}`} onClickCapture={event=>{
     const target=(event.target as HTMLElement).closest<HTMLElement>('button,a,summary');
@@ -230,13 +235,14 @@ export default function App() {
     {notice&&<div className="notice" role="status">{notice.message}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
     {busy&&<div className="busy" role="status">{busy}…</div>}
     <main inert={blocked} id="main-content" tabIndex={-1} className={`workspace ${view==='discover'?'discovery-workspace':'editor-workspace'}`}>
-      {view==='discover'?<Discovery bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} notPlanned={notPlannedIds} notPlannedCount={notPlannedCount} onToggleNotPlanned={toggleNotPlanned} pageSize={pageSize} setPageSize={setPageSize} limit={libraryLimit} setLimit={setLibraryLimit} sort={librarySort} setSort={setLibrarySort} layout={libraryLayout} setLayout={setLibraryLayout} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} ready={ready} otherMatches={otherMatches}/>
+      {view==='discover'?<Discovery bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} notPlanned={notPlannedIds} notPlannedCount={notPlannedCount} onToggleNotPlanned={toggleNotPlanned} onLink={setLinkTarget} onUnlink={id=>{linkArea(id,null);setNotice('Unlinked. It needs coverage again.');}} pageSize={pageSize} setPageSize={setPageSize} limit={libraryLimit} setLimit={setLibraryLimit} sort={librarySort} setSort={setLibrarySort} layout={libraryLayout} setLayout={setLibraryLayout} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} ready={ready} otherMatches={otherMatches}/>
       :boss&&draft&&existingEditor?<EncounterEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} onApply={applyEdit} update={update} context={evidenceContexts[boss.id]??{}} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onLoad={()=>loadLocations()} onError={setNotice} onCreatePR={prEnabled?openPR:undefined} onExport={exportData} registerGuard={registerEditGuard} onStartFresh={startFresh}/>
       :boss&&draft?<AreaEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} busy={busy} step={step} setStep={setStep} update={update} onLoad={()=>loadLocations()} onError={setNotice} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onCreatePR={prEnabled?openPR:undefined} context={evidenceContexts[boss.id]} onContext={saveContext} onImage={id=>setEvidenceContexts(previous=>({...previous,[boss.id]:{...previous[boss.id],entranceImage:id}}))} onExport={exportData} bosses={bosses} onSelect={select}/>
       :<p className="empty">Loading…</p>}
     </main>
     {help&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="help-title" className="modal"><button className="close" onClick={()=>setHelp(false)} aria-label="Close guide">×</button><div className="eyebrow">THE CONTRIBUTOR’S FIELD GUIDE</div><h2 id="help-title">Give an area an escape plan.</h2><div className="guide-step"><Icon name="compass"/><div><h3>Find an area</h3><p>Pick a boss, raid, dungeon or minigame that needs coverage, or add a page from the OSRS Wiki.</p></div></div><div className="guide-step"><Icon name="map"/><div><h3>Mark it on the map</h3><p>Answer a few questions, choose the regions, then show how players get in. Check death rules and locations in game.</p></div></div><div className="guide-step"><Icon name="check"/><div><h3>Review and share</h3><p>Use Review changes to download a proposal or patch for the maintainer, or open a pull request.</p></div></div><p className="guide-note">Drafts stay in this browser. Download a proposal to keep a copy. Nothing is sent automatically.</p><button className="primary wide" onClick={()=>{setHelp(false);navigateLibrary();}}>Find an area <Icon name="arrow" size={16}/></button></section></div>}
     {modal&&<div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="import-title" className="modal"><button className="close" onClick={()=>setModal(false)} aria-label="Close">×</button><div className="eyebrow">ADD AN AREA</div><h2 id="import-title">Start from a wiki page</h2><p>The page’s maps become location suggestions.</p><label className="field">What is it?<select value={importKind} onChange={e=>setImportKind(e.target.value as AreaType)}>{AREA_TYPES.map(t=><option key={t.type} value={t.type}>{t.label}{t.authorEntrance?'':' · regions and chunks only'}</option>)}</select></label><label className="field">Wiki title or link<input autoFocus value={input} onChange={e=>setInput(e.target.value)} placeholder="Shellbane gryphon"/></label><details><summary>Paste the page’s wikitext instead</summary><p className="muted">Use this if your browser blocks requests to the wiki.</p><textarea aria-label="Wikitext" rows={8} value={paste} onChange={e=>setPaste(e.target.value)} placeholder="{{Map|x=3179|y=8876}}"/></details><button className="primary wide" disabled={!!busy||!input.trim()} onClick={doImport}>{busy||'Add area →'}</button></section></div>}
+    {linkTarget&&<LinkAreaDialog row={linkTarget} areas={areas} suggestions={linkSuggestions(linkTarget,bosses,areas)} onClose={()=>setLinkTarget(null)} onLink={id=>{linkArea(linkTarget.id,id);setNotice(`Linked ${linkTarget.name} to ${areas.find(a=>a.id===id)?.name}. It now shows as supported.`);setLinkTarget(null);}}/>}
     {review&&<ReviewQueue onDelete={deleteDraft} onDeleteMany={deleteDrafts} onUndoDelete={undo} drafts={changes} snapshot={snapshot} onClose={()=>setReview(false)} onEdit={id=>{const target=bosses.find(b=>b.id===id);if(target){select(target);setStep('review');setReview(false);}}} onExport={exportData} onCreatePR={prEnabled?openPR:undefined}/>}
     {prIds&&ready&&<PRComposer drafts={changes.filter(d=>prIds.includes(d.id))} bosses={bosses} contexts={evidenceContexts} onClose={()=>setPRIds(null)}/>}
   </div>;

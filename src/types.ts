@@ -34,7 +34,7 @@ export type Draft = AreaFields & {
 export type Boss = {
   id:string; type:AreaType; name:string; wikiTitle:string; entry:Area|null; regions:number[];
   maps:Location[]; /** Wiki locations drawn away from their real position, kept out of maps. */movedMaps?:Location[]; warnings:string[]; links:string[]; categories?:string[]; locationTitles?:string[];
-  supportedBy?:{id:string;name:string}[]; supportKnown?:boolean; wikiArea?:string; raidTitle?:string;
+  supportedBy?:{id:string;name:string}[]; /** The plugin area the contributor linked this row to, when the plugin doesn't match it by name. */linkedTo?:string; supportKnown?:boolean; wikiArea?:string; raidTitle?:string;
   catalogRevision?:number; catalogSource?:string; locationsLoaded?:boolean;
 };
 export type Snapshot = {
