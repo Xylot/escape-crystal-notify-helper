@@ -75,7 +75,9 @@ Raid headings in the Boss page's Raids section become whole raid encounters; ind
 
 The **Validate, refresh and publish** workflow tests, refreshes data daily at 09:23 UTC, checks the plugin table, builds and deploys. A network failure during refresh keeps the checked-in snapshot and its timestamp, with a warning. A plugin the helper can't read fails the workflow with an error, so the site never publishes a snapshot that stops matching the plugin. The workflow needs permission to write the snapshot to `main`.
 
-A weekly **Refresh RuneLite definitions** workflow (also manually runnable) refreshes item names, item labels, and object/NPC constants together from the latest RuneLite release, resolved to an immutable commit. The full test suite and build must pass before it commits the generated tables and redeploys the Worker. Configure the scoped `CLOUDFLARE_API_TOKEN` secret, keeping account-level Workers Scripts Read (or Write) access alongside deployment permissions. Run with **redeploy** to retry a failed deployment. `npm run refresh:definitions -- <RuneLite commit SHA>` reproduces a revision locally.
+A weekly **Refresh RuneLite definitions** workflow (also manually runnable) refreshes item names, item labels, and object/NPC constants together from the latest RuneLite release, resolved to an immutable commit. The full test suite and build must pass before it commits the generated tables and starts the publish workflow, which redeploys the Worker. Configure the scoped `CLOUDFLARE_API_TOKEN` secret, keeping account-level Workers Scripts Read (or Write) access alongside deployment permissions. Run with **redeploy** to retry a failed deployment.
+
+The **Validate, refresh and publish** workflow deploys the PR Worker on every push to `main` and every manual run, then publishes the site only once the Worker reports the same schema hash and proposal version as the build. The Worker bundles the helper's proposal code, so the two always ship together. Scheduled daily runs only refresh data and leave the Worker as it is. `npm run refresh:definitions -- <RuneLite commit SHA>` reproduces a revision locally.
 
 ## Install the PR workflow in the plugin
 
