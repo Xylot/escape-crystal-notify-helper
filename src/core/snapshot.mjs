@@ -9,7 +9,7 @@ import {newestMapVersion} from './wiki-map-version.mjs';
 export const SNAPSHOT_VERSION = 2;
 /** @type {import('../types').Snapshot} */
 export const EMPTY_SNAPSHOT = {version: SNAPSHOT_VERSION, format: FORMAT, generatedAt: null, pluginFetchedAt: null, wikiFetchedAt: null,
-  baseCommit: null, sources: {}, candidates: [], dungeons: [], warnings: [], wikiMapVersion: null};
+  baseCommit: null, sources: {}, candidates: [], dungeons: [], locations: [], warnings: [], wikiMapVersion: null};
 
 const timestamp = value => Number.isFinite(Date.parse(value ?? '')) ? Date.parse(value) : 0;
 export const pluginFetchedAt = snapshot => snapshot.pluginFetchedAt ?? snapshot.generatedAt ?? null;
@@ -31,6 +31,6 @@ export function mergeSnapshots(published, saved) {
   const plugin = savedPlugin && timestamp(pluginFetchedAt(saved)) > timestamp(pluginFetchedAt(published)) ? saved : published;
   const wiki = saved.catalog && timestamp(wikiFetchedAt(saved)) > timestamp(wikiFetchedAt(published)) ? saved : published;
   return {...published, version: SNAPSHOT_VERSION, format: FORMAT, baseCommit: plugin.baseCommit, sources: plugin.sources, pluginFetchedAt: pluginFetchedAt(plugin),
-    candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, wikiFetchedAt: wikiFetchedAt(wiki),
+    candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, locations: wiki.locations ?? published.locations ?? [], wikiFetchedAt: wikiFetchedAt(wiki),
     wikiMapVersion: newestMapVersion(published.wikiMapVersion, saved.wikiMapVersion)};
 }

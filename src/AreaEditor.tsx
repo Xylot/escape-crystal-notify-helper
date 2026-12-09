@@ -7,7 +7,7 @@ import AreaReview from './AreaReview';
 import {CoveragePanel,SourcesPanel} from './Inspector';
 import {Icon} from './Icons';
 import {guidedSteps,stepDone} from './core/questions.mjs';
-import {isDungeon,coverageOnly,areaType,typeOf} from './core/plugin/types.mjs';
+import {usesLocationMap,coverageOnly,areaType,typeOf} from './core/plugin/types.mjs';
 import type {Area,Boss,Draft,Snapshot,Location,EvidenceContexts} from './types';
 
 export type GuidedStep='details'|'coverage'|'entrance'|'review';
@@ -47,12 +47,12 @@ export default function AreaEditor(p:Props) {
     <nav className="authoring-steps" aria-label="Steps">{steps.map((id,i)=>{const done=id!=='review'&&stepDone(id,draft);return <button key={id} aria-current={step===id?'step':undefined} className={`${step===id?'current':''} ${done?'configured':''}`} onClick={()=>go(id)}><span className="step-number">{done?<Icon name="check" size={15}/>:i+1}</span><span><strong>{STEP_TEXT[id].label}</strong><small>{STEP_TEXT[id].description}</small></span>{i<steps.length-1&&<Icon name="arrow" size={16}/>}</button>;})}</nav>
     <div className="authoring-stage" ref={stage} key={step}>
       {sharedBy&&<div className="authoring-readonly"><Icon name="shield"/><div><strong>Another area already covers this.</strong><p>Open that area to change its coverage.</p>{sharedBy.map(s=>{const target=p.bosses.find(b=>b.id===s.id);return target&&<button key={s.id} onClick={()=>p.onSelect(target)}>Open {s.name} <Icon name="arrow" size={14}/></button>;})}</div></div>}
-      {sources&&<section className="authoring-sources"><div className="source-drawer-heading"><strong>Wiki locations</strong><button onClick={()=>setSources(false)} aria-label="Close sources"><Icon name="close" size={16}/></button></div><BossImageSource title={boss.wikiTitle} dungeon={isDungeon(boss)}/><SourcesPanel boss={boss}/></section>}
+      {sources&&<section className="authoring-sources"><div className="source-drawer-heading"><strong>Wiki locations</strong><button onClick={()=>setSources(false)} aria-label="Close sources"><Icon name="close" size={16}/></button></div><BossImageSource title={boss.wikiTitle} dungeon={usesLocationMap(boss)}/><SourcesPanel boss={boss}/></section>}
       {step==='details'&&<fieldset disabled={readOnly} className="authoring-fields"><DetailsQuestions boss={boss} draft={draft} update={p.update} onContinue={()=>go('coverage')}/></fieldset>}
       {step==='coverage'&&<div className="authoring-body">
         <div className="authoring-map"><div className="work-heading"><div><h2>Where is the {coverageOnly(draft)?areaType(typeOf(draft))?.label.toLowerCase():'fight'}?</h2><p>Click regions to add them. Switch the brush to warn only in some chunks, or never in others.</p></div><button disabled={!!p.busy} onClick={p.onLoad}><Icon name="sync" size={14}/>{p.busy?'Loading…':boss.maps.length?'Refresh locations':'Load locations'}</button></div>
           <CoverageMap key={boss.id} boss={boss} draft={draft} update={p.update} onError={p.onError} onLoad={p.onLoad} loading={!!p.busy} context={p.context?.arena} onContext={location=>p.onContext('arena',location)}/></div>
-        <aside className="authoring-inspector"><fieldset disabled={readOnly} className="authoring-fields"><CoveragePanel draft={draft} update={p.update} showDeath={coverageOnly(draft)} showName={coverageOnly(draft)}/>{isDungeon(boss)&&<DungeonMapReference title={boss.wikiTitle}/>}{p.saved&&<button className="discard-action" onClick={p.onDiscard}>Discard this draft</button>}</fieldset></aside>
+        <aside className="authoring-inspector"><fieldset disabled={readOnly} className="authoring-fields"><CoveragePanel draft={draft} update={p.update} showDeath={coverageOnly(draft)} showName={coverageOnly(draft)}/>{usesLocationMap(boss)&&<DungeonMapReference title={boss.wikiTitle}/>}{p.saved&&<button className="discard-action" onClick={p.onDiscard}>Discard this draft</button>}</fieldset></aside>
       </div>}
       {step==='entrance'&&<fieldset disabled={readOnly} className="authoring-fields"><EntranceStep boss={boss} draft={draft} update={p.update} onError={p.onError} onLoad={p.onLoad} loading={!!p.busy} context={p.context} onContext={p.onContext} onImage={p.onImage} onDone={()=>go('review')} onSkip={()=>{p.update({entrance:null});go('review');}}/></fieldset>}
       {step==='review'&&<AreaReview draft={draft} snapshot={p.snapshot} areas={p.areas} saved={p.saved} readOnly={readOnly} update={p.update} onEdit={section=>go(steps.includes(section)?section:'coverage')} onExport={p.onExport} onCreatePR={p.onCreatePR} entranceImage={p.context?.entranceImage}/>}

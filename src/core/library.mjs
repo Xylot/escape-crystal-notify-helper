@@ -51,16 +51,16 @@ export function createLibraryResolver(candidates, imports, areas) {
   imports.forEach(b => input.set(b.id, {...input.get(b.id), ...b}));
   const rows = new Map(), used = new Set();
   for (const wiki of input.values()) {
-    const dungeon = typeOf(wiki) === 'DUNGEON';
-    const support = dungeon
-      // A dungeon is covered by its own dungeon area, or by an encounter of the same
-      // name (the Barrows crypts are the Barrows boss area); only the former is its entry.
-      ? [...areas.filter(a => a.type === 'DUNGEON' && (a.id === wiki.id || bossKey(wikiTitleOf(a)) === bossKey(wiki.wikiTitle) || bossKey(a.name) === bossKey(wiki.name))),
-        ...supportFor(wiki, areas.filter(a => a.type !== 'DUNGEON'))]
+    const type = typeOf(wiki), place = type === 'DUNGEON' || type === 'AREA';
+    const support = place
+      // A dungeon or area is covered by its own area of that type, or by an encounter of the
+      // same name (the Barrows crypts are the Barrows boss area); only the former is its entry.
+      ? [...areas.filter(a => a.type === type && (a.id === wiki.id || bossKey(wikiTitleOf(a)) === bossKey(wiki.wikiTitle) || bossKey(a.name) === bossKey(wiki.name))),
+        ...supportFor(wiki, areas.filter(a => a.type !== type))]
       : supportFor(wiki, areas);
     // The same enum constant is the strongest match: a different one would collide with it on export.
-    const direct = areas.find(a => a.id === wiki.id && typeOf(a) === typeOf(wiki))
-      ?? support.find(a => (!dungeon || a.type === 'DUNGEON') && (bossKey(a.name) === bossKey(wiki.name) || bossKey(wikiTitleOf(a)) === bossKey(wiki.wikiTitle)));
+    const direct = areas.find(a => a.id === wiki.id && typeOf(a) === type)
+      ?? support.find(a => (!place || a.type === type) && (bossKey(a.name) === bossKey(wiki.name) || bossKey(wikiTitleOf(a)) === bossKey(wiki.wikiTitle)));
     if (direct && !support.includes(direct)) support.unshift(direct);
     if (direct) used.add(direct.id);
     const next = {...row(wiki, direct), supportKnown: areas.length > 0, supportedBy: support.map(a => ({id: a.id, name: a.name}))};

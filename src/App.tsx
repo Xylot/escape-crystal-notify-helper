@@ -11,6 +11,7 @@ import {EMPTY_SNAPSHOT,mergeSnapshots,pluginFetchedAt,wikiFetchedAt,snapshotArea
 import {snapshotMapVersion,fetchWikiMapVersion,newestMapVersion} from './core/wiki-map-version.mjs';
 import {noteWikiMapVersion} from './core/coordinates.mjs';
 import {fetchDungeonCatalog,retainDungeonLocations} from './core/dungeons.mjs';
+import {fetchLocationCatalog,distinctLocations} from './core/locations.mjs';
 import {fetchBossCatalog} from './core/catalog.mjs';
 import {createLibraryResolver,encounterExclusion,isSupported,inDefaultView,matchesQuery} from './core/library.mjs';
 import {suggestedArenaRegions} from './core/encounter.mjs';
@@ -31,7 +32,7 @@ import {AREA_TYPES,areaId,areaType,coverageOnly,typeOf} from './core/plugin/type
 import type {Area,AreaType,Boss,Draft,Snapshot,EvidenceContexts,Location} from './types';
 
 const STORAGE='escape-crystal-editor:v2',LEGACY_STORAGE='escape-crystal-editor:v1';
-const COLLECTIONS:[string,IconName][]=[['Slayer bosses','feather'],['World bosses','map'],['Wilderness bosses','swords'],['Instanced bosses','layers'],['Quest bosses','book'],['Event bosses','spark'],['Raids','swords'],['Dungeons','layers'],['Minigames','grid']];
+const COLLECTIONS:[string,IconName][]=[['Slayer bosses','feather'],['World bosses','map'],['Wilderness bosses','swords'],['Instanced bosses','layers'],['Quest bosses','book'],['Event bosses','spark'],['Raids','swords'],['Dungeons','layers'],['Minigames','grid'],['Areas','compass']];
 const LEGACY_TYPES:Record<string,AreaType>={BOSSES:'BOSS',RAIDS:'RAID',DUNGEONS:'DUNGEON'};
 type Workspace={drafts:Record<string,Draft>;evidenceContexts:EvidenceContexts};
 
@@ -105,7 +106,7 @@ export default function App() {
   useMemo(()=>noteWikiMapVersion(snapshotMapVersion(snapshot)),[snapshot]);
   const [areas,areaError]=useMemo<[Area[],string]>(()=>{try{return [snapshotAreas(snapshot),''];}catch(e){return [[],(e as Error).message];}},[snapshot.sources]);
   useEffect(()=>{if(areaError)setNotice(`The plugin’s area table couldn’t be read: ${areaError}. Sync the plugin, or reload once the helper is updated.`);},[areaError]);
-  const resolveLibrary=useMemo(()=>createLibraryResolver([...snapshot.candidates,...(snapshot.dungeons??[])],imports,areas),[snapshot.candidates,snapshot.dungeons,areas,imports]);
+  const resolveLibrary=useMemo(()=>{const listed=[...snapshot.candidates,...(snapshot.dungeons??[])];return createLibraryResolver([...listed,...distinctLocations(snapshot.locations,listed,areas)],imports,areas);},[snapshot.candidates,snapshot.dungeons,snapshot.locations,areas,imports]);
   const bosses=useMemo(()=>resolveLibrary(drafts) as Boss[],[resolveLibrary,drafts]);
   const boss=bosses.find(b=>b.id===active)??bosses[0];
   const draft=useMemo(()=>boss?drafts[boss.id]??draftOf(boss):null,[boss,drafts]);
@@ -150,7 +151,7 @@ export default function App() {
   function undo(){if(!past.length)return;setFuture(f=>[workspace(),...f]);restore(past.at(-1)!);setPast(p=>p.slice(0,-1));}
   function redo(){if(!future.length)return;setPast(p=>[...p.slice(-49),workspace()]);restore(future[0]);setFuture(f=>f.slice(1));}
   function select(b:Boss){setView('editor');setActive(b.id);setStep(guidedSteps(b)[0] as GuidedStep);window.scrollTo({top:0});if(!b.entry&&!b.maps.length&&!b.locationsLoaded&&!busy)void loadLocations(b);}
-  function openImport(){setImportKind(category==='Dungeons'?'DUNGEON':category==='Minigames'?'MINIGAME':category==='Raids'?'RAID':'BOSS');setInput('');setPaste('');setModal(true);}
+  function openImport(){setImportKind(AREA_TYPES.find(t=>t.collection===category)?.type as AreaType??'BOSS');setInput('');setPaste('');setModal(true);}
   function navigateLibrary(nextFilter='new'){setView('discover');setFilter(nextFilter);setSearch('');setCategory('all');window.scrollTo({top:0});}
   async function run(label:string,fn:()=>Promise<void>){setBusy(label);setNotice('');try{await fn();}catch(e){setNotice((e as Error).message);}finally{setBusy('');}}
   async function sync(){await run('Syncing the plugin',async()=>{
@@ -162,9 +163,10 @@ export default function App() {
     setNotice(`Synced ${plural(plugin.areas.length,'area')} at ${sha.slice(0,7)}.${stale?` ${plural(stale,'draft')} started from an older entry; exports apply them on top of the new one and flag any clash.`:''}${plugin.problems.length?` ${plugin.problems.join(' ')}`:''}`);
   });}
   async function discover(){await run('Loading the wiki catalog',async()=>{
-    const Parser=await loadParser(),[catalog,dungeonCatalog,mapVersion]=await Promise.all([fetchBossCatalog(Parser),fetchDungeonCatalog(Parser),fetchWikiMapVersion(async(url:string)=>(await fetch(url,{signal:AbortSignal.timeout(20000)})).json()).catch(()=>null)]),fetchedAt=new Date().toISOString();
-    setSnapshot(s=>({...s,wikiFetchedAt:fetchedAt,wikiMapVersion:newestMapVersion(s.wikiMapVersion,mapVersion),dungeons:retainDungeonLocations(dungeonCatalog.dungeons,s.dungeons),candidates:catalog.bosses.map((b:Boss)=>{const previous=s.candidates.find(p=>p.wikiTitle===b.wikiTitle);return {...b,maps:previous?.maps??[],links:previous?.links??[],locationsLoaded:previous?.locationsLoaded??false};}),catalog:{source:catalog.source,revision:catalog.revision,count:catalog.bosses.length,fetchedAt}}));
-    setNotice(`Loaded ${plural(catalog.bosses.length,'boss')} and ${plural(dungeonCatalog.dungeons.length,'dungeon')} from the wiki.`);
+    // A failed location list keeps the previous one rather than losing the boss and dungeon refresh.
+    const Parser=await loadParser(),[catalog,dungeonCatalog,locationCatalog,mapVersion]=await Promise.all([fetchBossCatalog(Parser),fetchDungeonCatalog(Parser),fetchLocationCatalog().catch(()=>null),fetchWikiMapVersion(async(url:string)=>(await fetch(url,{signal:AbortSignal.timeout(20000)})).json()).catch(()=>null)]),fetchedAt=new Date().toISOString();
+    setSnapshot(s=>({...s,wikiFetchedAt:fetchedAt,wikiMapVersion:newestMapVersion(s.wikiMapVersion,mapVersion),dungeons:retainDungeonLocations(dungeonCatalog.dungeons,s.dungeons),locations:locationCatalog?retainDungeonLocations(locationCatalog.locations,s.locations):s.locations,candidates:catalog.bosses.map((b:Boss)=>{const previous=s.candidates.find(p=>p.wikiTitle===b.wikiTitle);return {...b,maps:previous?.maps??[],links:previous?.links??[],locationsLoaded:previous?.locationsLoaded??false};}),catalog:{source:catalog.source,revision:catalog.revision,count:catalog.bosses.length,fetchedAt}}));
+    setNotice(`Loaded ${plural(catalog.bosses.length,'boss')}, ${plural(dungeonCatalog.dungeons.length,'dungeon')} and ${locationCatalog?plural(locationCatalog.locations.length,'area'):'no areas (Category:Locations didn’t load; kept the saved list)'} from the wiki.`);
   });}
   async function loadLocations(target:Boss|undefined=boss){if(!target)return;await run(`Loading ${target.name} locations`,async()=>{
     const result=await importWiki(await loadParser(),target.wikiTitle,target.locationTitles??[],!coverageOnly(target));

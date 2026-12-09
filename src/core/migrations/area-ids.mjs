@@ -20,6 +20,7 @@ export function migrateAreaIds(saved){
   }
   const snapshot=saved.snapshot&&{...saved.snapshot,
     ...(saved.snapshot.candidates?{candidates:saved.snapshot.candidates.map(rename)}:{}),
-    ...(saved.snapshot.dungeons?{dungeons:saved.snapshot.dungeons.map(rename)}:{})};
+    ...(saved.snapshot.dungeons?{dungeons:saved.snapshot.dungeons.map(rename)}:{}),
+    ...(saved.snapshot.locations?{locations:saved.snapshot.locations.map(rename)}:{})};
   return {...saved,drafts,imports:(saved.imports??[]).map(rename),snapshot};
 }

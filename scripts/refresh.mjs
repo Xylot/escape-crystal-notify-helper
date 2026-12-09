@@ -1,4 +1,5 @@
 import {fetchDungeonCatalog, retainDungeonLocations} from '../src/core/dungeons.mjs';
+import {fetchLocationCatalog} from '../src/core/locations.mjs';
 import Parser from 'wikiparser-node';
 import {readFile, writeFile, mkdir, appendFile} from 'node:fs/promises';
 import {importWiki} from '../src/core/wiki.mjs';
@@ -42,6 +43,10 @@ const warnings = [...plugin.problems];
 
 const [catalog, dungeonCatalog] = await Promise.all([fetchBossCatalog(Parser), fetchDungeonCatalog(Parser)]);
 const dungeons = retainDungeonLocations(dungeonCatalog.dungeons, old.dungeons);
+// If Category:Locations fails to load, keep the published list, as with the map version.
+let locations = old.locations ?? [];
+try { locations = retainDungeonLocations((await fetchLocationCatalog()).locations, old.locations); }
+catch (error) { warnings.push(`Kept the previous Category:Locations list: ${error.message}`); }
 // Keep every discovered boss, even when no location is available.
 const candidates = reconcileCatalog(catalog.bosses, plugin.areas).map(b => {
   const prior = old.candidates.find(c => c.wikiTitle === b.wikiTitle);
@@ -57,8 +62,8 @@ let wikiMapVersion = old.wikiMapVersion ?? null;
 try { wikiMapVersion = await fetchWikiMapVersion(async url => (await get(url)).json()); }
 catch (error) { warnings.push(`Kept the previous wiki map version: ${error.message}`); }
 const snapshot = {version: SNAPSHOT_VERSION, wikiMapVersion, format: FORMAT, generatedAt: now, pluginFetchedAt: now, wikiFetchedAt: now, baseCommit: sha, sources: plugin.sources,
-  candidates, dungeons, warnings, catalog: {source: catalog.source, revision: catalog.revision, count: candidates.length, fetchedAt: now}};
+  candidates, dungeons, locations, warnings, catalog: {source: catalog.source, revision: catalog.revision, count: candidates.length, fetchedAt: now}};
 await mkdir('public/data', {recursive: true});
 await writeFile('public/data/snapshot.json', JSON.stringify(snapshot, null, 2) + '\n');
 for (const warning of warnings) console.warn(`::warning::${warning}`);
-console.log(`Boss page revision ${catalog.revision}: ${candidates.length} bosses; ${candidates.filter(b => !b.supportedBy.length).length} unsupported. Plugin ${sha}: ${plugin.areas.length} areas.`);
+console.log(`Boss page revision ${catalog.revision}: ${candidates.length} bosses; ${candidates.filter(b => !b.supportedBy.length).length} unsupported. Plugin ${sha}: ${plugin.areas.length} areas. ${locations.length} wiki locations.`);

@@ -81,7 +81,7 @@ function readSafeguard(chain, source) {
 /** One parsed entry → area model. `source` is the text the spans index into. */
 export function readArea(entry, source) {
   const [areaChain, ...others] = entry.chains;
-  if (!areaChain || areaChain.opaque) throw new Error(`${entry.id}: the area must start with boss(…), raid(…), dungeon(…) or minigame(…).`);
+  if (!areaChain || areaChain.opaque) throw new Error(`${entry.id}: the area must start with boss(…), raid(…), dungeon(…), minigame(…) or area(…).`);
   const type = typeOfFactory(areaChain.factory.name);
   if (!type) throw new Error(`${entry.id}: unknown area type ${areaChain.factory.name}(…).`);
   const nameArg = areaChain.factory.args[0]?.value;

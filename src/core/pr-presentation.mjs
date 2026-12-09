@@ -6,6 +6,7 @@ export function encounterScope(boss) {
   const type=typeOf(boss);
   if(type==='DUNGEON')return 'dungeon';
   if(type==='MINIGAME')return 'minigame';
+  if(type==='AREA')return 'area';
   if(type==='RAID')return 'raid';
   const category = (boss.categories ?? []).join(' ');
   if (/raid|Chambers of Xeric|Theatre of Blood|Tombs of Amascut/i.test(category) || /^(Chambers of Xeric|Theatre of Blood|Tombs of Amascut)$/i.test(boss.name)) return 'raid';
@@ -21,13 +22,13 @@ export function cleanPresentation(changes, input = {}) {
   const output = {}; let count = 0;
   for (const c of changes) {
     const item = input[c.id] ?? {}, scope = item.scope ?? encounterScope(c);
-    if (!['boss','raid','minigame','dungeon','quest','event'].includes(scope)) throw new Error('Unsupported encounter category.');
+    if (!['boss','raid','minigame','dungeon','area','quest','event'].includes(scope)) throw new Error('Unsupported encounter category.');
     const ids = item.images ?? [],beforeIds=c.baseRaw?item.beforeImages??[]:[];
     const coverage=coverageOnly(c);
     for(const list of [ids,beforeIds])if (!Array.isArray(list) || list.length > 128 || list.some(id => typeof id !== 'string' || !/^\d{1,9}$/.test(id))) throw new Error('Invalid entrance model references.');
     count += ids.length+beforeIds.length;
     if (count > 256) throw new Error('Split contributions with more than 256 model images into smaller PRs.');
-    if(coverage&&(ids.length||beforeIds.length))throw new Error('Dungeons and minigames don’t have entrance model references.');
+    if(coverage&&(ids.length||beforeIds.length))throw new Error('Dungeons, minigames and areas don’t have entrance model references.');
     const pet=coverage?undefined:cleanPetReference(item.pet);
     output[c.id] = {scope:coverage?encounterScope(c):scope, images: [...new Set(ids.map(id => moidImage(id).id))],...(c.baseRaw?{beforeImages:[...new Set(beforeIds.map(id=>moidImage(id).id))]}:{}),...(pet?{pet}:{})};
   }

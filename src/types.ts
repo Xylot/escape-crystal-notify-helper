@@ -1,6 +1,6 @@
 export type Location = { entranceObjects?:{id:string;name?:string;x:number;y:number}[]; notificationChunks?:number[]; x:number; y:number; region:number; plane:number|null; mapId:string|null; role:string; caption:string; source:string; title:string; revision:number|null; verified:boolean;outline?:[number,number][][];pinX?:number;pinY?:number;icon?:string|null;mtype?:string|null;zoom?:number|null;markerSource?:string;tiles?:{version:string;mapId:number;plane:number};/** Drawn away from its real position on a wiki layout map; see core/layout-check.mjs. */moved?:boolean;/** An unlock outline from the area's music track page. */music?:boolean;/** Where an entrance object leads, from Shortest Path's transports. */transport?:boolean };
 
-export type AreaType = 'BOSS'|'RAID'|'DUNGEON'|'MINIGAME';
+export type AreaType = 'BOSS'|'RAID'|'DUNGEON'|'MINIGAME'|'AREA';
 export type DeathType = 'ALL_HARDCORE'|'GROUP_HARDCORE_ONLY'|'SAFE';
 export type EntranceKind = 'OBJECT'|'NPC'|'OBJECT_OR_NPC';
 export type EntranceLayout = 'inside'|'dangerous'|'lobby';
@@ -39,7 +39,7 @@ export type Boss = {
 };
 export type Snapshot = {
   version:number; format?:string; generatedAt:string|null; pluginFetchedAt?:string|null; wikiFetchedAt?:string|null;
-  baseCommit:string|null; sources:Record<string,string>; candidates:Boss[]; dungeons?:Boss[]; warnings:string[];
+  baseCommit:string|null; sources:Record<string,string>; candidates:Boss[]; dungeons?:Boss[]; /** Category:Locations articles, as AREA rows. */locations?:Boss[]; warnings:string[];
   catalog?:{source:string;revision:number;count:number;fetchedAt:string};
   /** The wiki's current rendered map version; older versions are deleted. */
   wikiMapVersion?:string|null;

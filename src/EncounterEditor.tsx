@@ -15,7 +15,7 @@ import {SECTIONS,baseOf,changedSections,draftChange,draftLayout,mergeDraft,uncha
 import {validateChange} from './core/plugin/validate.mjs';
 import {mergeEvidenceContext} from './core/encounter.mjs';
 import {emptyEntrance} from './core/plugin/read.mjs';
-import {isDungeon,isEncounter,authorsEntrance} from './core/plugin/types.mjs';
+import {usesLocationMap,isEncounter,authorsEntrance} from './core/plugin/types.mjs';
 import type {Area,Boss,Draft,EvidenceContexts,Snapshot} from './types';
 import './editing.css';
 
@@ -87,7 +87,7 @@ export default function EncounterEditor(p:Props) {
       <div className="edit-toolbar"><p>Choose what to change. Everything else stays exactly as written.</p><div><button disabled={!p.canUndo||!!section} onClick={p.onUndo}>↶ Undo</button><button disabled={!p.canRedo||!!section} onClick={p.onRedo}>↷ Redo</button><button aria-pressed={sources} onClick={()=>setSources(v=>!v)}><Icon name="book" size={16}/> Sources</button></div></div>
     </header>
     <ReviewBanner draft={p.draft} onDone={()=>p.update({needsReview:false})}/>
-    {sources&&<div className="edit-sources"><BossImageSource title={p.boss.wikiTitle} dungeon={isDungeon(p.boss)}/><SourcesPanel boss={p.boss}/><button disabled={!!p.busy} onClick={p.onLoad}>{p.busy?'Loading…':'Refresh wiki locations'}</button></div>}
+    {sources&&<div className="edit-sources"><BossImageSource title={p.boss.wikiTitle} dungeon={usesLocationMap(p.boss)}/><SourcesPanel boss={p.boss}/><button disabled={!!p.busy} onClick={p.onLoad}>{p.busy?'Loading…':'Refresh wiki locations'}</button></div>}
     <p className="sr-only" role="status">{status}</p>
     {section&&working?<div className="edit-session">
       <div className="edit-section-heading"><div><span className="eyebrow">{LABELS[section].toUpperCase()}</span><h2 ref={heading} tabIndex={-1}>Edit {LABELS[section].toLowerCase()}</h2><p>Changes stay here until you apply them.</p></div><span className="edit-session-state">{dirty?'Not applied yet':'No changes yet'}</span></div>
@@ -98,7 +98,7 @@ export default function EncounterEditor(p:Props) {
           <fieldset><legend>Side panel icon</legend><SidePanelIcon boss={p.boss} draft={working} update={update} autofill={false}/></fieldset>
           <fieldset><legend>Special rules</legend><SpecialRules draft={working} update={update}/></fieldset></>}
       </div>}
-      {section==='coverage'&&<div className="edit-map-layout" {...touch}><CoverageMap boss={p.boss} draft={working} update={update} onError={p.onError} onLoad={p.onLoad} loading={!!p.busy} context={context.arena} onContext={location=>saveContext('arena',location)}/><aside><CoveragePanel draft={working} update={update}/>{isDungeon(p.boss)&&<DungeonMapReference title={p.boss.wikiTitle}/>}</aside></div>}
+      {section==='coverage'&&<div className="edit-map-layout" {...touch}><CoverageMap boss={p.boss} draft={working} update={update} onError={p.onError} onLoad={p.onLoad} loading={!!p.busy} context={context.arena} onContext={location=>saveContext('arena',location)}/><aside><CoveragePanel draft={working} update={update}/>{usesLocationMap(p.boss)&&<DungeonMapReference title={p.boss.wikiTitle}/>}</aside></div>}
       {section==='entrance'&&(!working.entrance?<div className="edit-add-entrance"><p>This area has no entrance. Add one so the crystal can warn before players go in.</p><button className="primary" onClick={()=>{update({entrance:emptyEntrance()});setTab('layout');}}>Add an entrance</button></div>:<>
         <nav className="edit-entrance-tabs" role="tablist" aria-label="Entrance settings">{ENTRANCE_TABS.map(item=><button key={item.id} role="tab" aria-selected={tab===item.id} onClick={()=>setTab(item.id)}>{item.label}</button>)}</nav>
         {tab==='layout'&&<div className="edit-tab-panel" role="tabpanel"><EntranceLayoutCards value={layout} onChoose={next=>update({layoutChoice:next,entrance:withLayout(working.entrance,next,next==='inside'?[]:(base?.entrance?.regions??[]).filter(r=>!working.regions.includes(r)))})}/></div>}
