@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discardEncounter, discardEncounters } from '../src/core/draft-workspace.mjs';
-import { addedUpstream, draftFromArea, newDraft } from '../src/core/drafts.mjs';
+import { addedUpstream, draftChange, draftFromArea, entryId, newDraft, previewEntry } from '../src/core/drafts.mjs';
 import { readTable } from '../src/core/plugin/read.mjs';
 import { AREAS_PATH } from '../src/core/plugin/layout.mjs';
 import { snapshot } from './pr-fixtures.mjs';
@@ -51,4 +51,28 @@ test('discarding several drafts drops each with its map selections', () => {
   const after = discardEncounters(before, ['A', 'B']);
   assert.deepEqual(Object.keys(after.drafts), ['C']);
   assert.deepEqual(after.evidenceContexts, { B: { entranceImage: 'kept' } });
+});
+
+test('renaming an area the plugin does not have yet renames its enum constant', () => {
+  const draft = { ...newDraft({ id: 'BOSS_WIKI_TITLE', type: 'BOSS', name: 'Wiki title' }), name: "Jormungand's Prison" };
+  assert.equal(entryId(draft), 'BOSS_JORMUNGANDS_PRISON');
+  assert.equal(draftChange(draft).id, 'BOSS_JORMUNGANDS_PRISON');
+  assert.match(previewEntry(draft), /^BOSS_JORMUNGANDS_PRISON\(/);
+  assert.equal(entryId({ ...draft, type: 'DUNGEON' }), 'DUNGEON_JORMUNGANDS_PRISON');
+  // A name with nothing to make a constant from keeps the library's ID.
+  assert.equal(entryId({ ...draft, name: '  ' }), 'BOSS_WIKI_TITLE');
+});
+
+test('an area the plugin already has keeps its enum constant when renamed', () => {
+  const existing = readTable(snapshot.sources[AREAS_PATH]).areas[0];
+  const renamed = { ...draftFromArea(existing), name: 'Something else entirely' };
+  assert.equal(entryId(renamed), existing.id);
+  assert.equal(draftChange(renamed).id, existing.id);
+  assert.equal(draftChange(renamed).fields.name, 'Something else entirely');
+});
+
+test('a renamed new draft is found once the plugin adds it under its new constant', () => {
+  const existing = readTable(snapshot.sources[AREAS_PATH]).areas.find(area => entryId(newDraft(area)) === area.id);
+  const renamed = { ...newDraft({ id: 'BOSS_OLD_WIKI_ID', type: existing.type, name: 'Old' }), name: existing.name };
+  assert.deepEqual(addedUpstream(snapshot, [renamed]).map(d => d.id), ['BOSS_OLD_WIKI_ID']);
 });

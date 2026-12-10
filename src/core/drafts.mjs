@@ -2,7 +2,7 @@ import {readRaw, readTable, emptyEntrance} from './plugin/read.mjs';
 import {writeEntry} from './plugin/write.mjs';
 import {buildChange, buildProposal, applyProposal, diffFields, fieldValues} from './plugin/proposal.mjs';
 import {AREA_KEYS} from './plugin/validate.mjs';
-import {authorsEntrance} from './plugin/types.mjs';
+import {authorsEntrance, areaId, areaType} from './plugin/types.mjs';
 import {AREAS_PATH} from './plugin/layout.mjs';
 import {chunkOrigin, regionId} from './coordinates.mjs';
 
@@ -51,10 +51,21 @@ export function freshDraft(row, previous) {
   return {...newDraft({id: row.id, type: row.type, name: row.name}), baseRaw: previous?.baseRaw ?? row.entry?.raw ?? null, editFlow: 'fresh'};
 }
 
+/**
+ * The enum constant the draft writes. An area the plugin already has keeps its
+ * own, because it keys players' saved settings; a new area's follows its name,
+ * so renaming it before it is added renames the constant too.
+ */
+export function entryId(draft) {
+  if (draft.baseRaw) return draft.id;
+  const id = areaId(draft.name ?? '', draft.type);
+  return id === areaType(draft.type)?.prefix ? draft.id : id;
+}
+
 /** The area model a draft describes, for the writer and validator. */
 export function draftModel(draft) {
   const base = baseOf(draft);
-  const model = {...pick(draft, AREA_KEYS), id: draft.id, type: draft.type};
+  const model = {...pick(draft, AREA_KEYS), id: entryId(draft), type: draft.type};
   if (model.entrance) model.entrance = {...emptyEntrance(model.entrance.kind), ...(base?.entrance ?? {}), ...model.entrance};
   return model;
 }
@@ -170,7 +181,7 @@ export function addedUpstream(snapshot, drafts) {
   if (!source) return [];
   let ids;
   try { ids = new Set(readTable(source).areas.map(area => area.id)); } catch { return []; }
-  return drafts.filter(draft => !draft.baseRaw && ids.has(draft.id));
+  return drafts.filter(draft => !draft.baseRaw && (ids.has(draft.id) || ids.has(entryId(draft))));
 }
 
 /** Warnings, such as a crystal limit that has no effect, for drafts that are otherwise ready. */

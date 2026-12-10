@@ -5,7 +5,7 @@ import {prepareModels} from './pr-models';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Boss, Draft, EvidenceContexts } from './types';
 import { encounterLocations } from './core/encounter.mjs';
-import { draftChange } from './core/drafts.mjs';
+import { draftChange, entryId } from './core/drafts.mjs';
 import { entranceMapRegions } from './core/entrance-area.mjs';
 import { cleanChanges, stableJSON } from './core/pr-evidence.mjs';
 import { wikiUrl } from './core/wiki.mjs';
@@ -28,8 +28,8 @@ export default function PRComposer({drafts,bosses,contexts,onClose}:{drafts:Draf
     for(const d of drafts){const b=bosses.find(b=>b.id===d.id);if(!b)continue;const locations=encounterLocations(b),saved=contexts[d.id];
       const arena=saved?.arena??locations.arena[0],entrance=saved?.entrance??locations.entrance[0];
       const regions=entranceMapRegions(d);
-      evidence[d.id]={arena,entrance:entrance?{...entrance,plane:d.entrance?.plane??entrance.plane??0,region:regions[0]??entrance.region}:undefined};
-      sources[d.id]=[wikiUrl(b.wikiTitle)];
+      evidence[entryId(d)]={arena,entrance:entrance?{...entrance,plane:d.entrance?.plane??entrance.plane??0,region:regions[0]??entrance.region}:undefined};
+      sources[entryId(d)]=[wikiUrl(b.wikiTitle)];
     }
     return {changes:cleanChanges(drafts.map(draftChange)),contexts:evidence,sources};
   },[drafts,bosses,contexts]);
