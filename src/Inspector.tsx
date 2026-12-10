@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {parseIds} from './core/coordinates.mjs';
 import {floorMode} from './core/questions.mjs';
+import {entryId} from './core/drafts.mjs';
 import {DeathChoice} from './DetailsQuestions';
 import type {Boss,Draft} from './types';
 
@@ -28,7 +29,7 @@ export function CoveragePanel({draft,update,showDeath=false,showName=false}:{dra
   const warn=draft.warnChunks?.length??0,exclude=draft.excludeChunks.length;
   return <div className="inspector-panel">
     <div className="inspector-heading"><h2>Coverage</h2><p>Where being counts as being in this area.</p></div>
-    {showName&&<section className="inspector-card"><label className="field">Name<input value={draft.name} maxLength={160} onChange={event=>update({name:event.target.value})}/></label></section>}
+    {showName&&<section className="inspector-card"><label className="field">Name<input value={draft.name} maxLength={160} onChange={event=>update({name:event.target.value})}/></label>{!draft.baseRaw&&<p className="inspector-hint">Plugin ID <code>{entryId(draft)}</code></p>}</section>}
     <section className="inspector-card"><div className="inspector-card-title"><h3>Regions</h3><span>{draft.regions.length}</span></div>
       <div className="region-chips">{draft.regions.map(id=><button type="button" key={id} onClick={()=>update({regions:draft.regions.filter(n=>n!==id)})} aria-label={`Remove region ${id}`}>{id} ×</button>)}{!draft.regions.length&&<p className="muted">Click a region on the map to add it.</p>}</div>
       <details className="inspector-disclosure"><summary>Add regions by ID</summary><form className="id-entry" onSubmit={event=>{event.preventDefault();try{update({regions:sorted([...draft.regions,...parseIds(manual)])});setManual('');setError('');}catch(e){setError((e as Error).message);}}}><input aria-label="Region IDs" placeholder="12682, 12938" value={manual} onChange={event=>setManual(event.target.value)}/><button>Add</button></form>{error&&<p role="alert" className="warning">{error}</p>}</details>

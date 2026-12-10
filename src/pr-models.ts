@@ -4,6 +4,7 @@ import {loadGameval} from './core/gameval.mjs';
 import {modelFamily, modelVariants, moidImage} from './core/moid-images.mjs';
 import {encounterScope} from './core/pr-presentation.mjs';
 import {draftStates} from './core/pr-states.mjs';
+import {entryId} from './core/drafts.mjs';
 import {resolvePetIcon} from './core/pet-icons.mjs';
 import {cleanPetReference} from './core/item-icon.mjs';
 import {loadParser} from './parser';
@@ -71,7 +72,7 @@ export async function prepareModels(drafts:Draft[],bosses:Boss[],contexts:Eviden
       const match=await resolvePetIcon(await loadParser(),boss?.wikiTitle??draft.name);
       if(match.status==='found')pet=cleanPetReference(match);
     }catch{/* A wiki outage doesn't block a contribution. */}
-    result[draft.id] = {scope:encounterScope(boss??draft),images,...(before?{beforeImages}:{}),...(pet?{pet}:{})};
+    result[entryId(draft)] = {scope:encounterScope(boss??draft),images,...(before?{beforeImages}:{}),...(pet?{pet}:{})};
   }
   return result;
 }

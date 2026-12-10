@@ -156,7 +156,8 @@ test('the default view keeps supported quest bosses, and search reaches everythi
 // ---- Export ----
 
 test('a new area whose enum constant is already taken can’t be exported',()=>{
-  const draft={...newDraft({id:'BOSS_OBOR',type:'BOSS',name:'Another Obor',regions:[4000]})};
+  // A new area's constant comes from its name, so naming it after an existing one takes that one's constant.
+  const draft={...newDraft({id:'BOSS_SOME_WIKI_ROW',type:'BOSS',name:'Obor',regions:[4000]})};
   assert.match(exportProblem(snapshot,[draft]),/BOSS_OBOR was added to the plugin/);
   assert.equal(exportProblem({...snapshot,sources:{}},[draft]),'Sync the plugin before exporting.');
   assert.ok(snapshot.sources[AREAS_PATH]);

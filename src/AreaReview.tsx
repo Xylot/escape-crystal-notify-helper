@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {exportProblem,exportWarnings,previewEntry} from './core/drafts.mjs';
+import {entryId,exportProblem,exportWarnings,previewEntry} from './core/drafts.mjs';
 import {useExportOptions} from './useExportOptions';
 import {draftStates,stateLines,stateDifferences} from './core/pr-states.mjs';
 import {coverageOnly} from './core/plugin/types.mjs';
@@ -39,7 +39,7 @@ type Props={draft:Draft;snapshot:Snapshot;areas:Area[];saved:boolean;readOnly?:b
 export default function AreaReview({draft,snapshot,areas,saved,readOnly,update,onEdit,onExport,onCreatePR,entranceImage}:Props) {
   const options=useExportOptions(snapshot);
   const issue=useMemo(()=>exportProblem(snapshot,[draft],options),[snapshot,draft,options]);
-  const warnings=useMemo(()=>issue?[]:exportWarnings(snapshot,[draft],options).filter((w:{id:string})=>w.id===draft.id),[snapshot,draft,issue,options]);
+  const warnings=useMemo(()=>issue?[]:exportWarnings(snapshot,[draft],options).filter((w:{id:string})=>w.id===entryId(draft)),[snapshot,draft,issue,options]);
   const preview=useMemo(()=>previewEntry(draft,options),[draft,options]);
   const blocked=readOnly||!!issue||!saved;
   return <div className="review-workspace"><div className="review-content">
