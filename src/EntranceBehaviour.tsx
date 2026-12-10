@@ -1,7 +1,9 @@
 import {useEffect,useState} from 'react';
 import {parseIds} from './core/coordinates.mjs';
+import {itemIcon,itemIconId,itemIconName} from './core/item-icon.mjs';
 import {emptyEntrance} from './core/plugin/read.mjs';
 import {DIRECTION_CHOICES,directionText} from './core/questions.mjs';
+import {Icon} from './Icons';
 import type {AreaEntrance,Draft} from './types';
 
 type Edit=(change:Partial<Draft>)=>void;
@@ -26,6 +28,34 @@ function RegionList({value,onChange}:{value:number[]|null;onChange:(value:number
   return <><label className="field">Only while the player is in regions<input value={text} placeholder="Anywhere" onChange={event=>setText(event.target.value)} onBlur={()=>{try{const ids=text.trim()?parseIds(text):[];onChange(ids.length?ids:null);setError('');}catch(e){setError((e as Error).message);}}}/></label>{error&&<p className="warning" role="alert">{error}</p>}</>;
 }
 
+/** The items the player must carry for the entrance to count, such as the full dark totem Skotizo's altar needs. */
+function ItemList({value,onChange}:{value:string[];onChange:(value:string[])=>void}) {
+  const [text,setText]=useState(''),[error,setError]=useState('');
+  const add=()=>{
+    const typed=text.trim();
+    if(!typed)return;
+    try{
+      // A bare constant name is taken as an ItemID constant.
+      const item=itemIcon(/^[A-Z][A-Z0-9_]*$/.test(typed)?`ItemID.${typed}`:typed);
+      if(item.startsWith('ItemID.')&&!itemIconId(item))throw new Error(`RuneLite has no item called ${item}.`);
+      if(value.includes(item))throw new Error(`${itemIconName(item)} is already needed.`);
+      onChange([...value,item]);setText('');setError('');
+    }catch(e){setError((e as Error).message);}
+  };
+  return <fieldset className="item-conditions"><legend>Only while the player carries</legend>
+    {value.length?<ul className="item-condition-list">{value.map(item=><li key={item}>
+      <span><strong>{itemIconName(item)}</strong><code>{item}</code></span>
+      <button type="button" className="item-condition-remove" aria-label={`Stop needing ${itemIconName(item)}`} onClick={()=>onChange(value.filter(other=>other!==item))}><Icon name="close" size={14}/></button>
+    </li>)}</ul>:<p className="inspector-hint">No item needed.</p>}
+    <div className="item-condition-add">
+      <label className="field">Item<input value={text} placeholder="19685 or ItemID.CATA_TOTEM" aria-invalid={!!error} onChange={event=>{setText(event.target.value);setError('');}} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();add();}}}/></label>
+      <button type="button" disabled={!text.trim()} onClick={add}><Icon name="plus" size={14}/> Add item</button>
+    </div>
+    {error&&<p className="warning" role="alert">{error}</p>}
+    <p className="inspector-hint">The entrance only warns while the player has every one of these in their inventory or worn. Use it for an entrance that only starts the encounter with an item.</p>
+  </fieldset>;
+}
+
 /** How the entrance warns: menu order, text, direction and floor. */
 export default function EntranceBehaviour({draft,update}:{draft:Draft;update:Edit}) {
   const entrance=draft.entrance??emptyEntrance();
@@ -46,6 +76,7 @@ export default function EntranceBehaviour({draft,update}:{draft:Draft;update:Edi
       <label className="field">Entrance floor<select value={entrance.plane??''} onChange={event=>edit({plane:event.target.value===''?null:Number(event.target.value)})}><option value="">Any floor</option>{[0,1,2,3].map(p=><option key={p} value={p}>Floor {p}</option>)}</select></label>
       <RegionList value={entrance.onlyInRegions} onChange={onlyInRegions=>edit({onlyInRegions})}/>
       <p className="inspector-hint">Use these when the same object appears elsewhere and shouldn’t warn there.</p>
+      <ItemList value={entrance.carrying??[]} onChange={carrying=>edit({carrying})}/>
     </details>
   </div>;
 }

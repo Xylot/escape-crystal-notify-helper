@@ -76,6 +76,7 @@ export function stateLines(state) {
       ['Inside direction', e.direction?.replaceAll('_', ' ').toLowerCase() ?? 'Not set'],
       ['Entrance floor', e.plane ?? 'Any'],
       ['Only while the player is in', e.onlyInRegions?.join(', ') ?? 'Anywhere'],
+      ['Only while carrying', e.carrying?.join(', ') || 'Nothing needed'],
     ] : []),
     ...state.rules.map(rule => ['Kept as written', rule]),
   ].map(([label, value]) => [label, String(value)]);

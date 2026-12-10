@@ -12,6 +12,8 @@ export type AreaEntrance = {
   kind:EntranceKind; ids:string[]; regions:number[]; warnChunks:number[]|null; foundInChunks:number[]|null;
   onlyEntranceWarns:boolean; prioritized:boolean; overlayText:boolean; sharedText:boolean;
   direction:string|null; plane:number|null; onlyInRegions:number[]|null;
+  /** Items the player must carry, in their inventory or worn, for the entrance to count: ItemID constants or IDs. */
+  carrying:string[];
   rules?:Rule[]; preserved?:Preserved[]; locked?:string[];
 };
 /** The fields of an area the helper can edit; see src/core/plugin/schema.mjs. */

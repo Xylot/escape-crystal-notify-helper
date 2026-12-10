@@ -13,7 +13,7 @@ const MAX_REGION = 65535, MAX_CHUNK = 4194303;
 export const AREA_KEYS = ['name', 'icon', 'crystalLimit', 'teleportDisabled', 'deathType', 'onlyInInstance', 'regions', 'planeAll', 'planeByRegion',
   'warnChunks', 'excludeChunks', 'untilQuest', 'entrance'];
 export const ENTRANCE_KEYS = ['kind', 'ids', 'regions', 'warnChunks', 'onlyEntranceWarns', 'prioritized', 'overlayText', 'foundInChunks', 'direction', 'plane',
-  'onlyInRegions', 'sharedText'];
+  'onlyInRegions', 'carrying', 'sharedText'];
 
 const fail = (id, message) => { throw new Error(`${id}: ${message}`); };
 const isInt = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -72,6 +72,12 @@ export function validateEntrance(id, entrance, {partial = false} = {}) {
   if (has('regions')) ints(id, entrance.regions ?? [], {label: 'Entrance regions', max: MAX_REGION});
   for (const key of ['warnChunks', 'foundInChunks']) if (has(key)) ints(id, entrance[key], {label: key === 'warnChunks' ? 'Entrance warning chunks' : 'Detection chunks', max: MAX_CHUNK, optional: true, limit: 4096});
   if (has('onlyInRegions')) ints(id, entrance.onlyInRegions, {label: 'Player regions', max: MAX_REGION, optional: true});
+  if (has('carrying')) {
+    const items = entrance.carrying ?? [];
+    if (!Array.isArray(items) || items.length > 16) fail(id, 'the entrance can need at most 16 items.');
+    for (const v of items) if (!/^([1-9]\d{0,9}|ItemID\.[A-Z][A-Z0-9_]*)$/.test(String(v))) fail(id, `item ${v} isn’t an item ID or RuneLite ItemID constant.`);
+    if (new Set(items.map(String)).size !== items.length) fail(id, 'the entrance needs the same item twice.');
+  }
   for (const key of ['onlyEntranceWarns', 'prioritized', 'overlayText', 'sharedText']) flagValue(id, key, entrance[key]);
   if (has('direction') && entrance.direction != null && !DIRECTION_VALUES.includes(entrance.direction)) fail(id, 'choose a direction from the compass.');
   if (has('plane')) plane(id, 'The entrance floor', entrance.plane);

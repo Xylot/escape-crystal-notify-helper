@@ -221,3 +221,29 @@ test('diffs ignore order and treat an empty chunk list as none', () => {
   const a = area('MG_VOLCANIC_MINE');
   assert.deepEqual(diffFields(a, {...a, regions: [15262, 15263], warnChunks: []}), {});
 });
+
+test('an entrance’s item conditions read, write and validate as an editable list', () => {
+  const raw = 'BOSS_X(\n\t\tboss("X").regions(1),\n\t\tobject(28900).fromAnyRegion().whenCarrying(ItemID.CATA_TOTEM).whenCarrying(19679)\n\t)';
+  const model = readRaw(raw);
+  assert.deepEqual(model.entrance.carrying, ['ItemID.CATA_TOTEM', '19679']);
+  assert.equal(writeEntry(model, {base: raw}).raw, raw);
+  // Removing one item leaves the other in place, after the rules the plugin writes before it.
+  assert.equal(writeEntry({...model, entrance: {...model.entrance, carrying: ['ItemID.CATA_TOTEM']}}, {base: raw}).raw,
+    raw.replace('.whenCarrying(19679)', ''));
+  const skotizo = area('BOSS_SKOTIZO');
+  const added = writeEntry({...skotizo, entrance: {...readRaw('X(boss("x"), object(1))').entrance, ids: ['ObjectID.CATA_ALTAR'], carrying: ['ItemID.CATA_TOTEM']}}, {base: skotizo.raw});
+  assert.match(added.raw, /object\(ObjectID\.CATA_ALTAR\)\.whenCarrying\(ItemID\.CATA_TOTEM\)/);
+  assert.deepEqual(readRaw(added.raw).entrance.carrying, ['ItemID.CATA_TOTEM']);
+});
+
+test('an area’s item condition is kept as written, not edited', () => {
+  const model = readRaw('BOSS_X(boss("X").regions(1).whenCarrying(ItemID.CATA_TOTEM))');
+  assert.deepEqual(model.rules.map(r => [r.method, r.description]), [['whenCarrying', 'Only while the player carries cata totem']]);
+});
+
+test('entrance items must be item IDs or ItemID constants, each once', () => {
+  const ok = edit('BOSS_OBOR', a => ({...a, crystalLimit: 5}));
+  assert.doesNotThrow(() => validateChange({...ok, fields: {entrance: {carrying: ['ItemID.CATA_TOTEM', '19679']}}}));
+  assert.throws(() => validateChange({...ok, fields: {entrance: {carrying: ['ItemID.X); evil(']}}}), /isn’t an item ID/);
+  assert.throws(() => validateChange({...ok, fields: {entrance: {carrying: ['19679', '19679']}}}), /same item twice/);
+});

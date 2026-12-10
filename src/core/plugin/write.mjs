@@ -57,6 +57,7 @@ const ENTRANCE_FIELDS = [
   {field: 'direction', methods: ['insideWhen'], value: e => e.direction ?? null, calls: v => v ? [call('insideWhen', [`EntranceDirection.${v}`])] : []},
   {field: 'plane', methods: ['onPlane'], value: e => e.plane ?? null, calls: v => v == null ? [] : [call('onPlane', [v])]},
   {field: 'onlyInRegions', methods: ['onlyInRegions'], value: e => optionalNumbers(e.onlyInRegions), calls: list('onlyInRegions')},
+  {field: 'carrying', methods: ['whenCarrying'], value: e => [...new Set((e.carrying ?? []).map(String))], calls: v => v.map(item => call('whenCarrying', [item]))},
   {field: 'sharedText', methods: ['sharedText'], value: e => !!e.sharedText, calls: flag('sharedText')},
 ];
 

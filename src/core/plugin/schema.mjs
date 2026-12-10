@@ -2,7 +2,7 @@
 //
 //   chain     which chain the call belongs to: area, entrance or safeguard
 //   field     the model field it fills (rows that share a field are read together)
-//   value     how its arguments read: flag, ints, int, constant, ids, varbit, plane, any
+//   value     how its arguments read: flag, ints, int, constant, ids, varbit, item, plane, any
 //   editable  the helper can write it; otherwise it is shown read-only and kept as written
 //   tier      basic (guided flow) or advanced (Advanced rules panels)
 //   rank      canonical position in the chain, as SupportedAreas orders calls
@@ -39,6 +39,9 @@ export const AREA_ROWS = [
     describe: args => `Stops applying once ${name(String(args[0]))} is complete`},
   {method: 'whenVarbit', field: 'varbits', value: 'varbit', editable: false, tier: 'advanced', rank: 95, label: 'Varbit condition',
     describe: args => `Only while ${name(String(args[0]))} = ${args[1]}`},
+  // Kept as written on areas: an area that stops counting once its item is used up would turn safe mid-fight.
+  {method: 'whenCarrying', field: 'carrying', value: 'item', editable: false, tier: 'advanced', rank: 96, label: 'Item condition',
+    describe: args => `Only while the player carries ${name(String(args[0]))}`},
   {method: 'safeWhileVarbits', field: 'safeRule', value: 'any', editable: false, tier: 'basic', rank: 100, label: 'Safe while',
     describe: (args, text) => `Safe while ${text}`},
   {method: 'onlyWithSetting', field: 'safeRule', value: 'any', editable: false, tier: 'basic', rank: 101, label: 'Safe only with a setting',
@@ -79,6 +82,8 @@ export const ENTRANCE_ROWS = [
     describe: args => `No longer an entrance once ${args[0]} spawns`},
   {method: 'fromAnyRegion', field: 'fromAnyRegion', value: 'flag', editable: false, tier: 'advanced', rank: 95, label: 'Seen from any region',
     describe: () => 'Matched wherever it is seen, such as from a neighbouring region.'},
+  {method: 'whenCarrying', field: 'carrying', value: 'item', editable: true, tier: 'advanced', rank: 96, label: 'Only while carrying',
+    describe: args => `Only while the player carries ${name(String(args[0]))}`},
   {method: 'sharedText', field: 'sharedText', value: 'flag', editable: true, tier: 'basic', rank: 99, label: 'One warning for side-by-side objects'},
   // The plugin sets these two itself, from the area's teleportDisabled() and safeguard(...); the table doesn't write them.
   {method: 'crystalDisabled', field: 'crystalDisabled', value: 'flag', editable: false, tier: 'advanced', rank: 100, label: 'Crystal doesn’t work here',

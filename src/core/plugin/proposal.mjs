@@ -32,7 +32,8 @@ const AREA_NORMAL = {
 };
 const ENTRANCE_NORMAL = {
   kind: v => v, ids: v => (v ?? []).map(String), regions: numbers, warnChunks: optional, onlyEntranceWarns: v => !!v, prioritized: v => !!v, overlayText: v => !!v,
-  foundInChunks: optional, direction: v => v ?? null, plane: v => v ?? null, onlyInRegions: optional, sharedText: v => !!v,
+  foundInChunks: optional, direction: v => v ?? null, plane: v => v ?? null, onlyInRegions: optional,
+  carrying: v => [...new Set((v ?? []).map(String))], sharedText: v => !!v,
 };
 
 /** The fields a proposal may carry, normalized so equal settings compare equal. */
