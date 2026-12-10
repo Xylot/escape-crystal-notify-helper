@@ -68,6 +68,9 @@ export function contractDisagreements(areas, contract, {resolveId, itemId}) {
     check('keep Enter first', e.prioritized, p.prioritized);
     check('entrance floor', e.plane, p.plane);
     check('only while the player is in', sorted(e.onlyInRegions), p.onlyInRegions);
+    const items = (e.carrying ?? []).map(item => itemId(item));
+    if (items.some(item => typeof item !== 'number')) unchecked.push(`${area.id} entrance items: the helper canâ€™t work out ${items.filter(item => typeof item !== 'number').join(', ')}.`);
+    else check('items carried', sorted(items), p.carriedItems ?? []);
     check('shared warning', e.sharedText, p.sharedText);
     check('warning text', e.overlayText, p.overlayText);
   }

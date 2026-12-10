@@ -53,3 +53,14 @@ test('every builder method the plugin documents has a schema row, including ones
   assert.deepEqual(contractProblems({[CONTRACT_DSL_PATH]: dsl}), []);
   assert.match(contractProblems({[CONTRACT_DSL_PATH]: {chains: {area: [{name: 'somethingNew'}]}}})[0], /area\.somethingNew/);
 });
+
+test('an entrance’s items are checked against the plugin’s, by ID', () => {
+  const items = {itemId: itemResolver({19685: 'CATA_TOTEM'})};
+  const checkItems = (raw, carriedItems) => contractDisagreements([readRaw(raw)],
+    {areas: [built({panelIcon: null, entrance: entrance({carriedItems})})], defaultCrystalLimit: 4}, {...resolve, ...items});
+  assert.deepEqual(checkItems('BOSS_TEST(boss("Test").regions(100), object(2).whenCarrying(ItemID.CATA_TOTEM))', [19685]), {problems: [], unchecked: []});
+  assert.match(checkItems('BOSS_TEST(boss("Test").regions(100), object(2))', [19685]).problems.join('\n'), /items carried: the helper reads \[\], the plugin builds \[19685\]/);
+  // A plugin contract from before item conditions has no carriedItems: none are expected.
+  assert.deepEqual(checkItems('BOSS_TEST(boss("Test").regions(100), object(2))', undefined).problems, []);
+  assert.match(checkItems('BOSS_TEST(boss("Test").regions(100), object(2).whenCarrying(ItemID.UNKNOWN_THING))', [1]).unchecked.join('\n'), /UNKNOWN_THING/);
+});

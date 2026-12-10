@@ -30,7 +30,7 @@ function ruleOf(chain, call, source) {
 /** @returns {import('../../types').AreaEntrance} */
 export function emptyEntrance(kind = 'OBJECT') {
   return {kind, ids: [], regions: [], warnChunks: null, foundInChunks: null, onlyEntranceWarns: false, prioritized: false, overlayText: false,
-    sharedText: false, direction: null, plane: null, onlyInRegions: null, rules: [], preserved: [], locked: []};
+    sharedText: false, direction: null, plane: null, onlyInRegions: null, carrying: [], rules: [], preserved: [], locked: []};
 }
 
 function readEntrance(chain, source) {
@@ -52,6 +52,13 @@ function readEntrance(chain, source) {
       case 'warnChunks': entrance.warnChunks = [...(entrance.warnChunks ?? []), ...ints(call, locked, 'warnChunks')]; break;
       case 'foundInChunks': entrance.foundInChunks = [...(entrance.foundInChunks ?? []), ...ints(call, locked, 'foundInChunks')]; break;
       case 'onlyInRegions': entrance.onlyInRegions = [...(entrance.onlyInRegions ?? []), ...ints(call, locked, 'onlyInRegions')]; break;
+      case 'carrying': {
+        const value = call.args[0]?.value;
+        if (call.args.length === 1 && value.kind === 'int') entrance.carrying.push(String(value.value));
+        else if (call.args.length === 1 && value.kind === 'constant' && value.owner === 'ItemID') entrance.carrying.push(value.text);
+        else { locked.add('carrying'); entrance.rules.push(ruleOf('entrance', call, source)); }
+        break;
+      }
       case 'direction': {
         const value = call.args[0]?.value;
         if (call.args.length === 1 && value.kind === 'constant' && value.owner === 'EntranceDirection') entrance.direction = value.name;
@@ -68,6 +75,7 @@ function readEntrance(chain, source) {
     }
   }
   entrance.regions = sortNumbers(entrance.regions);
+  entrance.carrying = [...new Set(entrance.carrying)];
   entrance.locked = [...locked];
   return entrance;
 }
