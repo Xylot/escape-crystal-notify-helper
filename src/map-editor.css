@@ -1,0 +1,118 @@
+/* Selection controls stay outside the map's pan and zoom surface. */
+.authoring-view .location-pane:has(.selection-tools) {
+  --warn: #6748bf;
+  --never: #b65345;
+  --found: #94630e;
+  container-type: inline-size;
+  min-width: 0;
+}
+.authoring-view .location-choice { position: relative; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 14px }
+.authoring-view .location-choice > label:first-child { flex: 1 1 160px; min-width: 0 }
+.authoring-view .location-choice > label:first-child select { width: 100%; text-overflow: ellipsis }
+.authoring-view .location-choice :is(button,select) { font-size: 13px; min-height: 36px; height: auto; padding: 7px 10px }
+.authoring-view .location-choice .plane-control { white-space: nowrap; font-size: 12px; margin-left: auto }
+.map-jump form {
+  position: absolute; right: 12px; top: calc(100% - 5px); z-index: 40;
+  display: flex; align-items: end; gap: 8px; padding: 12px;
+  max-width: calc(100% - 24px); background: white; border: 1px solid var(--line);
+  box-shadow: 0 10px 35px #17112a24; border-radius: 10px;
+}
+.map-jump label { min-width: 0; font-size: 12px; font-weight: 600 }
+.map-jump input { display: block; width: 182px; margin-top: 6px; height: 36px }
+.selection-tools { padding: 10px 14px 8px; border-top: 1px solid var(--line); background: #fafafe }
+.selection-row,.selection-options,.selection-history,.selection-hint,.map-command,.box-prompt {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.selection-row,.selection-hint { justify-content: space-between }
+.selection-options button,.selection-history button,.map-command button,.box-prompt button {
+  min-height: 34px; padding: 6px 10px; font-size: 13px; gap: 6px; color: #44455c
+}
+.selection-options b { font: 600 12px var(--mono); padding: 2px 4px; border-radius: 4px; background: #5f578b12 }
+.selection-options [aria-pressed=true],.map-command [aria-pressed=true] { background: #f1ecff; border-color: #7754cb; color: #513699 }
+.selection-options .brush-exclude[aria-pressed=true] { background: #fff1ed; border-color: var(--never); color: #923a2d }
+.selection-options .brush-found[aria-pressed=true] { background: #fff6df; border-color: #b98727; color: #805507 }
+.selection-options .brush-warn .brush-swatch { background: #b79af8; border: 2px solid var(--warn) }
+.selection-options .brush-exclude .brush-swatch { background: repeating-linear-gradient(135deg,#fff0ec 0 3px,#cd7569 3px 5px) }
+.selection-history button { width: 34px; padding: 0; font: 19px 'Segoe UI Symbol',sans-serif }
+.selection-hint { margin-top: 6px; font-size: 12px; color: #53566e; line-height: 1.5; min-height: 24px }
+.selection-hint button { border: none; color: var(--accent); padding: 2px; background: transparent; min-height: 24px; font-size: 12px }
+.authoring-view .location-pane .selection-map {
+  display: flex; flex-direction: column; padding: 0;
+  min-height: 285px; background: #e8ebf4;
+}
+.selection-map .map { flex: 1; min-height: 0; height: auto; cursor: crosshair; background: #e7eaf3 }
+.selection-map .map.leaflet-dragging { cursor: grabbing }
+.selection-map .map:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px }
+.selection-map .map:focus-visible::after {
+  content: ''; position: absolute; z-index: 600; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 10px; height: 10px; border-radius: 50%; background: #48299f; border: 2px solid white; pointer-events: none;
+}
+.map-command { position: absolute; top: 10px; left: 10px; z-index: 600; padding: 3px; gap: 2px; border-radius: 9px; background: white; box-shadow: 0 2px 9px #1f16392a }
+.map-command button { font-size: 12px; padding: 6px 9px; border-color: transparent; min-height: 32px }
+.map-zoom { font: 12px var(--mono); padding-inline: 8px; color: var(--muted) }
+.map-readout,.box-prompt { position: absolute; z-index: 600; left: 10px; bottom: 20px; background: #211c36ef; color: white; padding: 7px 10px; font-size: 12px; border-radius: 6px; pointer-events: none; max-width: calc(100% - 62px) }
+.box-prompt { top: 56px; bottom: auto; font-weight: 600; padding: 4px 8px; max-width: calc(100% - 20px) }
+.box-prompt button { background: transparent; color: white; min-height: 28px; border-color: #ffffff50; pointer-events: auto; padding: 3px 8px }
+.authoring-view .selection-map .leaflet-bar { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 9px #1f163921 }
+.authoring-view .selection-map .leaflet-control-zoom a { color: #39276b }
+.authoring-view .location-pane .pane-caption { overflow-wrap: anywhere; line-height: 1.5 }
+.authoring-view .location-pane.entrance .selection-map { min-height: clamp(330px,46dvh,600px) }
+.authoring-view .authoring-stage:has(.selection-map) .authoring-map { overflow: auto }
+@container (max-width: 610px) {
+  .authoring-view .location-choice { padding: 8px }
+  .authoring-view .location-choice > label:first-child { flex-basis: 100% }
+  .selection-tools { padding: 8px }
+  .selection-options { flex: 1; gap: 4px }
+  .selection-options button { padding: 6px; font-size: 12px; gap: 4px }
+  .selection-options .brush-swatch { width: 11px; height: 11px }
+  .selection-history { gap: 3px; margin-left: auto }
+  .selection-hint { font-size: 11px }
+  .map-command { top: 7px; left: 7px }
+  .map-command button { font-size: 12px; padding: 5px 7px }
+  .map-zoom { display: none }
+  .map-readout { font-size: 11px; left: 6px; padding: 5px }
+  .authoring-view .location-pane .selection-map { min-height: 340px }
+}
+@container (max-width: 430px) {
+  .selection-options { flex-basis: 100% }
+  .selection-options button { flex: 1; min-width: 0; flex-direction: column; white-space: normal; line-height: 1.15 }
+  .selection-options button:only-child { flex-direction: row }
+  .selection-history { position: absolute; top: 10px; right: 10px }
+  .location-pane:has(.selection-history) { position: relative }
+  .location-pane:has(.selection-history) .location-heading { padding-right: 88px; flex-wrap: wrap; gap: 4px; min-height: 54px }
+  .location-pane:has(.selection-history) .location-heading .badge { display: none }
+  .authoring-view .location-choice .plane-control { margin-left: 0 }
+  .authoring-view .location-choice :is(button,select) { font-size: 12px; padding: 6px }
+}
+.authoring-view .authoring-map .location-pane:has(.selection-map) { overflow: visible }
+.authoring-view .edit-session-footer > div { flex-wrap: wrap; justify-content: flex-end }
+.approach-summary { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px 0; border-block: 1px solid var(--line); font-size: 13px }
+.approach-summary dt { color: var(--muted) }
+.approach-summary dd { text-align: right; margin: 0; font-weight: 600; max-width: 132px; overflow-wrap: anywhere }
+.suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px }
+@media (max-width: 760px) {
+  .authoring-view .edit-session-footer > div { gap: 4px }
+  .authoring-view .edit-session-footer button { padding-inline: 6px }
+  .edit-session-footer button svg { display: none }
+  .authoring-view .location-choice > label:first-child { flex-basis: 100% }
+}
+.map-jump form { display: grid; grid-template-columns: minmax(0,1fr) auto; width: 272px; align-items: end }
+.jump-list { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 4px; max-height: 128px; overflow: auto; border-top: 1px solid var(--line); padding-top: 8px }
+.jump-list strong { width: 100%; font-size: 12px }
+.authoring-view .jump-list button { padding: 4px 7px; min-height: 30px; font-size: 12px }
+.authoring-view .location-pane:has(.selection-tools) .location-heading { display: flex; padding-block: 8px }
+.authoring-view .location-pane:has(.selection-tools) .location-heading h2 { font-size: 18px }
+.authoring-view .edit-session:has(.selection-map) .edit-map-layout { padding: 12px; gap: 16px }
+.authoring-view .edit-session:has(.selection-map) .edit-entrance-tabs { padding-block: 8px }
+@media (min-width: 901px) {
+  .authoring-view .authoring-map:has(.selection-map) .location-pane { flex: 1 0 auto }
+  .authoring-view .authoring-map:has(.selection-map) .map-wrap { flex: 1 0 285px }
+}
+@media (max-width: 760px) {
+  .authoring-view .edit-session:has(.selection-map) .edit-map-layout { padding: 6px }
+}
+.authoring-view .location-heading .refresh-map { padding: 4px 8px; font-size: 12px; min-height: 32px }
+@container (max-width: 430px) {
+  .authoring-view .location-heading .refresh-map span { display: none }
+  .authoring-view .location-pane:has(.selection-tools) .location-heading h2 { font-size: 16px }
+}

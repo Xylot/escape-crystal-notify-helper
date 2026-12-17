@@ -1978,29 +1978,6 @@ summary {
   box-shadow: 0 8px 30px #0005;
   font-size: var(--text-meta)
 }
-.guide-step {
-  display: flex;
-  gap: 15px;
-  margin-top: 22px
-}
-.guide-step>.icon {
-  color: var(--accent);
-  margin-top: 4px
-}
-.guide-step h3 {
-  font-size: 23px;
-  margin: 0 0 7px
-}
-.guide-step p {
-  margin: 0
-}
-.guide-note {
-  padding: 14px;
-  margin-top: 24px;
-  background: #bda3f50c;
-  border-radius: var(--radius-control)
-}
-
 @media(min-width:1700px) {
 :root {
   --sidebar-width: 246px

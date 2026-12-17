@@ -21,6 +21,8 @@ test('previews from an older generator are regenerated while keeping the open PR
 test('changed encounter updates the same PR with a descendant commit; repeated submission is idempotent',async()=>{
   const gh=new FakeGitHub(),store=new MemoryStore();
   const first=await prepare(input,'1',gh,store,env),created=await submit(first.id,payload(first),'1','contributor',gh,store);
+  assert.equal(first.imageUrls,undefined);
+  assert.deepEqual(Object.keys(created.imageUrls),created.evidence.panels.map(p=>p.id));
   const next=await prepare(revised(),'1',gh,store,env);
   assert.equal(next.updatePR.number,created.pr.number);assert.equal(next.pr,null);
   const result=await submit(next.id,payload(next),'1','contributor',gh,store);

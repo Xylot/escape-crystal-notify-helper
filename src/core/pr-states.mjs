@@ -31,11 +31,14 @@ export function draftStates(draft) {
  * {id: {before, after}} for each change. `after` comes from the source the
  * proposal produced, so it is exactly what the PR commits.
  */
-export function proposalStates(changes, afterSource) {
+export function proposalStates(changes, afterSource, beforeSource = null) {
+  // A draft can predate unrelated upstream edits. Compare against the same
+  // commit used for the patch, including those edits on both sides.
+  const upstream = beforeSource == null ? null : new Map(readTable(beforeSource).areas.map(area => [area.id,area]));
   const after = new Map(readTable(afterSource).areas.map(area => [area.id, area]));
   return Object.fromEntries(changes.map(change => {
     let before = null;
-    try { before = change.baseRaw ? reviewState(readRaw(change.baseRaw)) : null; }
+    try { before = upstream ? reviewState(upstream.get(change.id)) : change.baseRaw ? reviewState(readRaw(change.baseRaw)) : null; }
     catch { throw new Error(`Conflict: ${change.id} has an unreadable original entry. Sync the plugin.`); }
     return [change.id, {before, after: change.action === 'remove' ? null : reviewState(after.get(change.id))}];
   }));

@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import {Feedback} from './Feedback';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Boss, Draft } from './types';
 import { Icon } from './Icons';
+import CatalogSearch from './CatalogSearch';
+import Menu from './Menu';
 import BossPortrait from './BossPortrait';
 import { PAGE_SIZES, firstLimit, nextLimit } from './core/library-view.mjs';
 
@@ -8,8 +11,8 @@ type Props = {
   bosses: Boss[]; onSelect: (boss: Boss) => void; drafts: Record<string, Draft>;
   search: string; setSearch: (value: string) => void; filter: string; setFilter: (value: string) => void;
   category: string; setCategory: (value: string) => void; categories: string[];
-  onImport: () => void;
-  total: number; unsupported: number; supportedCount: number; ready: boolean;
+  workspace:()=>void; onImport: () => void;
+  storageError: boolean; total: number; unsupported: number; supportedCount: number; hiddenMatches:number;
   /** Encounters that match the search outside the current tab and collection. */
   otherMatches?: number;
   /** Encounters set aside as not planned, and how many of them still need coverage. */
@@ -26,20 +29,119 @@ export default function Discovery(p: Props) {
   const listKey = `${p.search}|${p.filter}|${p.category}|${sort}`, lastKey = useRef(listKey);
   useEffect(() => { if (lastKey.current !== listKey) { lastKey.current = listKey; setLimit(firstLimit(p.pageSize)); } }, [listKey]);
   const sorted = useMemo(() => [...p.bosses].sort((a, b) => sort === 'locations' ? b.maps.length - a.maps.length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)), [p.bosses, sort]);
-  const featured = p.bosses.find(b => b.wikiTitle.toLowerCase() === 'shellbane gryphon');
-  const tabs = [['new', 'Needs coverage'], ['all', 'All encounters'], ['supported', 'Supported'], ['drafts', 'My drafts'], ['unresolved', 'Needs locations'], ['notPlanned', 'Not planned']];
-  const reset = () => { p.setSearch(''); p.setCategory('all'); p.setFilter('all'); };
-  return <section className={`discovery ${p.filter === 'drafts' ? 'drafts-view' : ''}`} aria-label="Encounter library">
-    <header className="library-header"><div><div className="eyebrow">COMMUNITY WORKSPACE</div><h1>{p.filter==='drafts'?'Your drafts':'Encounter library'}</h1><p>{p.filter==='drafts'?'Pick up where you left off. Your edits are saved in this browser.':'Choose an encounter, configure its coverage, and prepare a contribution.'}</p></div><button className="primary" onClick={p.onImport}><Icon name="plus" size={17}/> Add encounter</button></header>
-    {p.filter!=='drafts'&&<div className="library-overview" aria-label="Library overview"><div><Icon name="book"/><strong>{p.ready?p.total:'—'}</strong><span>encounters</span></div><div><Icon name="shield"/><strong>{p.ready?p.supportedCount:'—'}</strong><span>supported</span></div><div><Icon name="map"/><strong>{p.ready?p.unsupported:'—'}</strong><span>need coverage</span></div></div>}
-    {featured&&p.filter!=='drafts'&&!p.search&&p.category==='all'&&<button className="quick-start-encounter" onClick={()=>p.onSelect(featured)}><BossPortrait boss={featured} compact/><span><strong>Shellbane gryphon</strong><small>Wiki locations ready · start with the suggested arena</small></span><span className="quick-start-action">Open editor <Icon name="arrow" size={16}/></span></button>}
-    <div id="encounters" className="encounter-library">
-      <div className="library-tabs" aria-label="Filter by coverage">{tabs.map(([value, label]) => <button key={value} aria-pressed={p.filter === value} className={p.filter === value ? 'chosen' : ''} onClick={() => p.setFilter(value)}>{label}{value === 'drafts' && Object.keys(p.drafts).length > 0 && <span className="count">{Object.keys(p.drafts).length}</span>}{value === 'notPlanned' && p.notPlannedCount > 0 && <span className="count">{p.notPlannedCount}</span>}</button>)}</div>
-      <div className="library-toolbar"><label className="search"><Icon name="search"/><span className="sr-only">Search encounters</span><input type="search" placeholder="Search encounters…" value={p.search} onChange={e => p.setSearch(e.target.value)}/></label><label className="category-filter"><span className="sr-only">Encounter category</span><select value={p.category} onChange={e => p.setCategory(e.target.value)}><option value="all">All categories</option>{p.categories.map(c => <option key={c}>{c}</option>)}</select></label><label className="sort-filter"><span className="sr-only">Sort encounters</span><select value={sort} onChange={e => setSort(e.target.value)}><option value="name">Name: A–Z</option><option value="locations">Locations first</option></select></label><label className="page-size-filter"><span className="sr-only">Encounters shown at a time</span><select value={p.pageSize} onChange={e => p.setPageSize(Number(e.target.value))}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size ? `Show ${size}` : 'Show all'}</option>)}</select></label><div className="layout-switch" aria-label="Display layout"><button aria-label="Grid view" aria-pressed={layout === 'grid'} className={layout === 'grid' ? 'chosen' : ''} onClick={() => setLayout('grid')}><Icon name="grid" size={16}/></button><button aria-label="List view" aria-pressed={layout === 'list'} className={layout === 'list' ? 'chosen' : ''} onClick={() => setLayout('list')}><Icon name="list" size={17}/></button></div></div>
-      <div className="results-meta"><span role="status">{p.ready ? `${p.bosses.length} encounter${p.bosses.length === 1 ? '' : 's'}` : 'Loading encounters…'}{p.search && ` matching “${p.search}”`}</span></div>
-      <div className={`discovery-cards ${layout === 'list' ? 'list-layout' : ''}`}>{sorted.slice(0, limit).map(b => { const supported = !!b.entry || !!b.supportedBy?.length; const saved = p.drafts[b.id]; return <div className="discovery-item" key={b.id}><button className="discovery-card" onClick={() => p.onSelect(b)}><BossPortrait boss={b}/><div className="card-top"><span className={`encounter-status ${saved ? 'draft-status' : supported ? 'supported-status' : ''}`}><span className="dot"/>{saved ? 'Draft saved' : b.linkedTo ? `Covered by ${b.supportedBy?.[0]?.name}` : supported ? 'Supported' : p.notPlanned.has(b.id) ? 'Not planned' : 'Needs coverage'}</span></div><div className="card-copy"><span className="card-category">{b.wikiArea??b.categories?.[0]??'Encounter'}</span><h3>{b.name}</h3></div><div className="card-bottom"><span><Icon name={b.maps.length ? 'map' : 'compass'} size={14}/>{b.maps.length ? `${b.maps.length} wiki locations` : 'Explore locations'}</span><Icon name="arrow" size={17}/></div></button><div className="card-actions">{b.linkedTo && <button className="card-plan-toggle" aria-label={`Unlink ${b.name} from ${b.supportedBy?.[0]?.name}`} title="It needs coverage again" onClick={() => p.onUnlink(b.id)}>Unlink</button>}{!supported && !p.notPlanned.has(b.id) && <button className="card-plan-toggle" aria-label={`Link ${b.name} to the area that covers it`} title="Another plugin area already covers this" onClick={() => p.onLink(b)}>Covered by…</button>}{!supported && <button className="card-plan-toggle" aria-label={`${p.notPlanned.has(b.id) ? 'Restore' : 'Mark as not planned:'} ${b.name}`} title={p.notPlanned.has(b.id) ? 'Show it in the library again' : 'Hide it from the library. Find it again under Not planned.'} onClick={() => p.onToggleNotPlanned(b.id)}>{p.notPlanned.has(b.id) ? 'Restore' : 'Not planned'}</button>}</div></div>; })}</div>
-      {p.ready && !p.bosses.length && <div className="library-empty"><Icon name={p.filter === 'drafts' ? 'file' : 'search'} size={34}/><h3>{p.filter === 'drafts' ? 'Your next contribution starts here.' : p.filter === 'notPlanned' && !p.search ? 'Nothing set aside.' : 'No encounters found.'}</h3><p>{p.filter === 'drafts' ? 'Choose an encounter and edit its coverage to save your first draft.' : p.filter === 'notPlanned' && !p.search ? 'Use Not planned on a card to hide an encounter you won’t cover. It moves here, where you can restore it.' : p.otherMatches ? `${p.otherMatches} ${p.otherMatches === 1 ? 'encounter matches' : 'encounters match'} in other tabs.` : 'Try another name or choose a collection.'}</p>{p.otherMatches ? <button onClick={() => { p.setCategory('all'); p.setFilter('all'); }}>Show {p.otherMatches === 1 ? 'it' : 'them'} in All encounters <Icon name="arrow" size={16}/></button> : <button onClick={reset}>Browse all encounters <Icon name="arrow" size={16}/></button>}</div>}
-      {sorted.length > limit && <div className="load-more"><div className="load-more-actions"><button onClick={() => setLimit(n => nextLimit(n, p.pageSize))}>Show {p.pageSize ? `${Math.min(p.pageSize, sorted.length - limit)} more` : 'all'} <Icon name="plus" size={16}/></button>{p.pageSize !== 0 && <button className="text-button" onClick={() => setLimit(Infinity)}>Show all {sorted.length}</button>}</div><span>Showing {Math.min(limit, sorted.length)} of {sorted.length}</span></div>}
-    </div><footer className="discovery-footer"><span><Icon name="spark" size={14}/> Every contribution makes Gielinor a little safer.</span><a href={p.category==='Dungeons'?'https://oldschool.runescape.wiki/w/List_of_dungeons':p.category==='Areas'?'https://oldschool.runescape.wiki/w/Category:Locations':'https://oldschool.runescape.wiki/w/Boss'} target="_blank" rel="noreferrer">Encounter data, maps & portraits · OSRS Wiki <Icon name="external" size={12}/></a></footer>
+  const core = p.filter === 'all' && !p.search.trim();
+  const tabs = [['all', 'All statuses'], ['new', 'Needs coverage'], ['supported', 'Supported'], ['unresolved', 'Needs locations'], ['notPlanned', 'Not planned']];
+  const showingCore=core&&p.category==='all';
+  const collection=p.category==='places'?'Places':p.category==='encounters'?'Bosses & raids':['full','all'].includes(p.category)?'':p.category;
+  const [filtersOpen,setFiltersOpen]=useState(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const lookup = useRef<HTMLInputElement>(null);
+  const controlsKey = listKey + '|' + layout + '|' + p.pageSize;
+  const previousControls = useRef(controlsKey);
+  useEffect(() => {
+    if (controlsKey === previousControls.current) return;
+    previousControls.current = controlsKey;
+    const bar = controls.current;
+    if (bar && window.scrollY > bar.offsetTop) window.scrollTo({top: Math.max(0,bar.offsetTop - 72), behavior: 'instant'});
+  }, [controlsKey]);
+  const reset = () => { p.setSearch(''); p.setCategory('full'); p.setFilter('all'); };
+  return <section className="atlas" aria-label="Encounter library">
+    <header className="valley">
+      <h1>Encounter library</h1>
+        <div className="totals" aria-label="Library overview">
+          <span><Icon name="layers"/><b>{p.total.toLocaleString()}</b> encounters</span>
+          <span><Icon name="shield"/><b>{p.supportedCount}</b> supported</span>
+          <span><Icon name="map"/><b>{p.unsupported.toLocaleString()}</b> need coverage</span>
+        </div>
+      <button onClick={p.onImport}><Icon name="plus"/>Add encounter</button>
+    </header>
+    <div id="encounters" className="catalog">
+      <div ref={controls}>
+      <div className="catalog-controls" data-expanded={filtersOpen}>
+      <select className="mobile-coverage" aria-label="Filter by coverage" value={p.filter} onChange={e=>p.setFilter(e.target.value)}>
+        {tabs.map(([value,label])=><option key={value} value={value}>{value==='all'?'All coverage statuses':label}</option>)}
+      </select>
+      <nav className="coverage-tabs" aria-label="Filter by coverage">
+        {tabs.map(([value, label]) => <button key={value} aria-pressed={p.filter === value} onClick={() => p.setFilter(value)}>
+          {label}{value === 'notPlanned' && p.notPlannedCount > 0 && ' (' + p.notPlannedCount + ')'}
+        </button>)}
+      </nav>
+      <div className="filters">
+        <CatalogSearch inputRef={lookup} all={showingCore} value={p.search} onChange={p.setSearch}/>
+        <button className="phone-filter" aria-label="Filters" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><Icon name="layers" size={16}/>Filters{!filtersOpen&&(!['all','full'].includes(p.category)||sort!=='name')?' •':''}</button>
+        <select aria-label="Encounter category" value={!core && p.category === 'all' ? 'full' : p.category} onChange={e => p.setCategory(e.target.value)}>
+          {core && <option value="all">Core encounters</option>}
+          <option value="full">All categories</option>
+          <option value="encounters">Bosses &amp; raids</option>
+          <option value="places">Dungeons, minigames &amp; areas</option>
+          {p.categories.map(c => <option key={c}>{c}</option>)}
+        </select>
+        <select aria-label="Sort encounters" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="name">Name A–Z</option><option value="locations">Locations first</option>
+        </select>
+        <div className="layout-buttons" role="group" aria-label="Display layout">
+          {(['grid','list'] as const).map(mode => <button key={mode} aria-label={mode === 'grid' ? 'Grid view' : 'List view'} aria-pressed={layout === mode} onClick={() => setLayout(mode)}><Icon name={mode}/></button>)}
+        </div>
+      </div>
+      </div>
+      <div className="match-count">
+        <span role="status">{p.bosses.length.toLocaleString()}{showingCore?' core':''} {p.bosses.length===1?'encounter':'encounters'}{collection&&<span className="phone-label"> · {collection}</span>}</span>
+        {showingCore && <button className="clear-filters" onClick={reset}>Browse all <Icon name="arrow" size={14}/></button>}
+        {(p.search || !['all','full'].includes(p.category) || p.filter!=='all') &&
+          <button className="clear-filters" onClick={reset}>Clear filters <Icon name="close" size={14}/></button>}
+        <select aria-label="Encounters shown at a time" value={p.pageSize} onChange={e => p.setPageSize(Number(e.target.value))}>
+          {PAGE_SIZES.map(size => <option key={size} value={size}>{size ? 'Show ' + size : 'Show all'}</option>)}
+        </select>
+      </div>
+      <div className={'entries ' + layout}>
+        {sorted.slice(0, limit).map(b => {
+          const supported = !!b.entry || !!b.supportedBy?.length;
+          const saved = p.drafts[b.id], aside = p.notPlanned.has(b.id);
+          const status = saved ? (p.storageError?'Draft in memory':'Draft saved') : b.linkedTo ? 'Covered by ' + b.supportedBy?.[0]?.name : supported ? 'Supported' : aside ? 'Not planned' : 'Needs coverage';
+          return <article className="entry" key={b.id}>
+            <button id={'encounter-' + b.id} className="entry-open" onClick={() => p.onSelect(b)}>
+              <BossPortrait boss={b}/>
+              <span className={'coverage ' + (saved ? 'saved' : supported ? 'covered' : aside ? 'aside' : '')}>
+                <span className="dot"/>{status}
+              </span>
+              <span className="entry-info">
+                <span>{b.wikiArea ?? b.categories?.[0] ?? 'Encounter'}{b.maps.length > 0 && ' · ' + b.maps.length + (b.maps.length === 1 ? ' location' : ' locations')}</span>
+                <strong>{b.name}</strong>
+              </span>
+              <Icon name="arrow" size={18}/>
+            </button>
+            {(!supported || b.linkedTo) && <Menu label={'Actions for ' + b.name} trigger="•••">
+              {b.linkedTo && <button onClick={() => p.onUnlink(b.id)}>Unlink</button>}
+              {!supported && !aside && <button onClick={() => p.onLink(b)}>Covered by…</button>}
+              {!supported && <button onClick={() => p.onToggleNotPlanned(b.id)}>{aside ? 'Restore' : 'Not planned'}</button>}
+            </Menu>}
+          </article>;
+        })}
+      </div>
+      </div>
+      {!p.bosses.length&&(
+        !p.total?<Feedback icon="layers" title="The library is empty" detail="Open Workspace tools to sync the plugin and refresh the wiki, or add a page by name.">
+          <button onClick={p.workspace}>Open workspace tools</button><button onClick={p.onImport}>Add from the wiki</button>
+        </Feedback>
+        :p.otherMatches?<Feedback icon="search" title="No matches in this view" detail={p.otherMatches+(p.otherMatches===1?' encounter matches':' encounters match')+' your search in the full library.'}>
+          <button onClick={()=>{p.setCategory('all');p.setFilter('all')}}>Search all categories <Icon name="arrow" size={16}/></button>
+        </Feedback>
+        :p.hiddenMatches?<Feedback icon="search" title="Found in Not planned" detail="These encounters were set aside. Open the list to review or restore them.">
+          <button onClick={()=>{p.setCategory('all');p.setFilter('notPlanned')}}>View not planned</button>
+        </Feedback>
+        :p.search.trim()?<Feedback icon="search" title={'No results for “'+p.search.trim()+'”'} detail="Try a shorter name or search the OSRS Wiki to add a missing encounter.">
+          <button onClick={()=>{p.setSearch('');lookup.current?.focus()}}>Clear search</button>
+          <button onClick={p.onImport}>Find on the wiki <Icon name="search" size={16}/></button>
+        </Feedback>
+        :p.filter==='notPlanned'&&!p.notPlannedCount?<Feedback title="Nothing set aside" detail="Choose Not planned from an encounter’s menu to move it here. You can restore it at any time.">
+          <button onClick={reset}>Browse all encounters</button>
+        </Feedback>
+        :<Feedback icon="layers" title="No encounters in this view" detail="See all collections and coverage statuses together.">
+          <button onClick={reset}>Browse all encounters</button>
+          {!!p.notPlannedCount&&<button onClick={()=>{p.setCategory('all');p.setFilter('notPlanned')}}>View not planned</button>}
+        </Feedback>
+      )}
+      {sorted.length > limit && <div className="more-results"><div className="load-more-actions"><button onClick={() => setLimit(n => nextLimit(n, p.pageSize))}>Show {p.pageSize ? `${Math.min(p.pageSize, sorted.length - limit)} more` : 'all'} <Icon name="plus" size={16}/></button>{p.pageSize !== 0 && <button className="all-results" onClick={() => setLimit(Infinity)}>Show all {sorted.length}</button>}</div><span>Showing {Math.min(limit, sorted.length)} of {sorted.length}</span></div>}
+    </div><footer><a href={p.category==='Dungeons'?'https://oldschool.runescape.wiki/w/List_of_dungeons':p.category==='Areas'?'https://oldschool.runescape.wiki/w/Category:Locations':'https://oldschool.runescape.wiki/w/Boss'} target="_blank" rel="noreferrer">Encounter data, maps and portraits · OSRS Wiki <Icon name="external" size={12}/></a></footer>
   </section>;
 }

@@ -1,0 +1,58 @@
+/* Feedback uses the surrounding surface's text and accent palette. */
+.launch {
+  min-height:100dvh; display:grid; place-items:center; padding:20px;
+  --ink:var(--paper); --muted:var(--secondary); --accent:var(--lilac); --line:var(--edge);
+  background:radial-gradient(ellipse at 50% 38%,#242036,transparent 65%),var(--night);
+  color:var(--paper);
+}
+.launch>div { width:min(100%,550px); margin-bottom:6vh }
+.launch-brand { display:flex; gap:12px; align-items:center; justify-content:center; font:24px var(--title); margin-bottom:28px }
+.launch-brand svg { width:25px; height:40px }
+.feedback { text-align:center; padding:clamp(20px,4vw,48px) 14px; color:var(--ink); overflow-wrap:anywhere }
+.launch .feedback,.atlas .feedback { background:var(--panel); border:1px solid var(--edge); border-radius:14px }
+.atlas .feedback { margin:12px 0 24px }
+.feedback-symbol { display:inline-grid; place-items:center; color:var(--accent); background:color-mix(in srgb,currentColor 11%,transparent); width:50px; height:50px; border-radius:50% }
+.feedback[data-tone=error] .feedback-symbol { color:#ffbd89 }
+@media (prefers-reduced-motion:no-preference) {
+  .feedback[data-tone=loading] .icon { animation:feedback-spin 1.8s linear infinite }
+  @keyframes feedback-spin { to { transform:rotate(360deg) } }
+}
+.app-shell .feedback h3 { font-weight:600; font-size:21px; line-height:1.25; color:var(--ink); margin:14px 0 7px }
+.launch .feedback h3,.atlas .feedback h3 { font:clamp(22px,3vw,29px)/1.25 var(--title) }
+.app-shell .feedback p { font-size:15px; line-height:1.55; color:var(--muted); max-width:46ch; margin:0 auto }
+.feedback-actions { display:flex; align-items:center; justify-content:center; gap:9px; flex-wrap:wrap }
+.feedback .feedback-actions { margin-top:20px }
+.app-shell .feedback-actions button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:9px 15px; min-height:42px; border-radius:8px; font-size:14px; font-weight:600;
+  background:transparent; border:1px solid var(--line); color:var(--ink); line-height:1.3; margin:0;
+}
+.app-shell .feedback-actions button:first-child { background:var(--accent); color:white; border-color:transparent }
+.app-shell :is(.atlas,.advisory) .feedback-actions button:first-child,.launch.app-shell .feedback-actions button:first-child { color:var(--night) }
+.app-shell .feedback-actions button:hover { border-color:var(--accent); filter:brightness(1.09) }
+.app-shell .missing-location { padding:12px; overflow:auto; justify-content:safe center }
+.missing-location .feedback { padding:10px; flex:none }
+.missing-location .feedback p { font-size:14px }
+.advisories:empty { display:none }
+.advisories { flex:none; max-height:30dvh; overflow:auto }
+.advisory {
+  display:flex; align-items:center; gap:12px; background:#292439; padding:10px var(--gutter);
+  --accent:var(--lilac); --ink:white; --line:#ffffff4d; color:#eeeafa;
+  font-size:14px; line-height:1.5; border-bottom:1px solid var(--line);
+}
+.advisory[data-warning=true] { background:#382923; --accent:#ffcca0; color:#ffeddf }
+.advisory>.icon { flex:none; color:var(--accent) }
+.advisory strong { color:var(--accent); margin-right:4px }
+.advisory .feedback-actions { margin-left:auto; flex:none }
+.advisory .feedback-actions button { min-height:36px; font-size:13px; padding:7px 12px }
+@media(max-width:760px) {
+  .advisory { flex-wrap:wrap; gap:8px; font-size:13px; padding:10px 14px }
+  .advisory>.icon { display:none }
+  .advisory .feedback-actions { margin:0; max-width:100% }
+  .app-shell .feedback-actions button { min-height:44px }
+  .app-shell .feedback p { font-size:14px }
+  .feedback-symbol { width:42px; height:42px }
+  .atlas .feedback,.launch .feedback { padding-block:26px }
+}
+.wiki-import .wi-recovery { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px }
+.wiki-import .wi-recovery button { min-height:40px }

@@ -44,7 +44,7 @@ export type Snapshot = {
   baseCommit:string|null; sources:Record<string,string>; candidates:Boss[]; dungeons?:Boss[]; /** Category:Locations articles, as AREA rows. */locations?:Boss[]; warnings:string[];
   catalog?:{source:string;revision:number;count:number;fetchedAt:string};
   /** The wiki's current rendered map version; older versions are deleted. */
-  wikiMapVersion?:string|null;
+  wikiMapVersion?:string|null; wikiIncomplete?:string[];
 };
 
 export type EvidenceContexts = Record<string, { arena?: Location; entrance?: Location; entranceImage?: string|null }>;

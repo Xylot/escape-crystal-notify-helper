@@ -37,7 +37,7 @@ export function prBody(record,introduction,images){
 const html=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 export function publicRecord(r){
   const images=Object.fromEntries(r.evidence.panels.map(p=>[p.id,r.evidenceCommit?`https://raw.githubusercontent.com/${r.fork}/${r.evidenceCommit}/${p.id}.png`:`evidence://${p.id}`]));
-  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,warnings:r.warnings??[],evidence:r.evidence,presentation:r.presentation,reused:Object.fromEntries(Object.entries(r.reuse??{}).map(([id,image])=>[id,image.url])),title:r.title,introduction:r.introduction,body:r.states&&r.changes.every(c=>c.action)?prBody(r,r.introduction,images):r.body??'',status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
+  return {id:r.id,revision:r.revision,repo:r.repo,branch:r.branch,baseSha:r.base.sha,patch:r.patch,changes:r.changes,states:r.states,warnings:r.warnings??[],evidence:r.evidence,presentation:r.presentation,...(r.pr&&r.evidenceCommit?{imageUrls:images}:{}),reused:Object.fromEntries(Object.entries(r.reuse??{}).map(([id,image])=>[id,image.url])),title:r.title,introduction:r.introduction,body:r.states&&r.changes.every(c=>c.action)?prBody(r,r.introduction,images):r.body??'',status:r.status,pr:r.pr??null,updatePR:r.update?.pr??null,error:r.error??null};
 }
 
 function prReference(pr){
@@ -97,11 +97,11 @@ export async function prepare(input,owner,gh,store,env){
   catch(e){throw new HttpError(409,e.message);}
   const afterFiles=applied.files;
   if(Object.entries(afterFiles).every(([path,text])=>text===sources[path]))throw new HttpError(409,'These settings already match the plugin. There are no changes to submit.');
-  const states=proposalStates(changes,afterFiles[AREAS_PATH]);
+  const states=proposalStates(changes,afterFiles[AREAS_PATH],sources[AREAS_PATH]);
   const evidence=evidencePlan(changes,states,input.contexts,input.sources);
   const presentation=cleanPresentation(changes,input.presentation);
   // Bump when generation changes so persisted previews cannot keep old output.
-  const revision=await digest(stableJSON({generator:7,changes,evidence,presentation,repo,branch}));
+  const revision=await digest(stableJSON({generator:8,changes,evidence,presentation,repo,branch}));
   const submitted=await submittedRecords(owner,revision,gh,store);
   const blocking=submitted.find(r=>!canReplace(r.pr)&&(!update||r.codeCommit===update.head));if(blocking)return publicRecord(blocking);
   // Closed attempts keep their evidence and history. A deterministic new fingerprint
