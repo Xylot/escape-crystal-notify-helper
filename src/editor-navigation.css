@@ -4,6 +4,7 @@
   scroll-padding: 144px 0 92px;
 }
 .encounter-edit > :is(.edit-overview-layout,.review-workspace) { margin-bottom: 32px }
+.coverage-hint { font-size: 13px; color: var(--muted) }
 .editor-bar {
   background: white;
   margin: 0 calc(-1 * var(--inset)) 18px;

@@ -35,8 +35,15 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
   const headingRef=useRef<HTMLHeadingElement>(null);
   const complete=!!preview?.pr;
   const phase=complete?3:confirm?2:preview?1:0;
+  const lastPhase=useRef(-1);
   useEffect(()=>{
-    body.current?.scrollTo({top:0,behavior:'instant'});
+    const pane=body.current;
+    if(!pane)return;
+    // On phones the account summary sits above the tabs. Keep the tabs in view.
+    const main=pane.querySelector<HTMLElement>('.submit-main');
+    if(lastPhase.current===phase&&main)main.scrollIntoView({block:'start',behavior:'instant'});
+    else pane.scrollTo({top:0,behavior:'instant'});
+    lastPhase.current=phase;
   },[tab,phase]);
   useEffect(()=>{headingRef.current?.focus({preventScroll:true})},[phase]);
   const input=useMemo(()=>{
@@ -59,13 +66,19 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
     return()=>{live=false;mounted.current=false};
   },[]);
   useEffect(()=>{setPreview(null);setImages([]);setError('');setConfirm(false);setUncertain(false);setChecked('');},[signature]);
-  const handleError=(e:unknown)=>{if(!mounted.current)return;setError(e instanceof TypeError&&e.message==='Failed to fetch'?'Lost connection to the PR service.':(e as Error).message);if(e instanceof PRFailure&&e.status===401)setLogin('');};
+  function handleError(e:unknown,networkMessage='Lost connection to the PR service.'){
+    if(!mounted.current)return;
+    setError(e instanceof TypeError&&e.message==='Failed to fetch'?networkMessage:(e as Error).message);
+    if(e instanceof PRFailure&&e.status===401)setLogin('');
+  }
   async function connect(redirect=false){setError('');setBusy('Connecting to GitHub…');try{setLogin(await signIn(redirect));}catch(e){handleError(e);}finally{if(mounted.current)setBusy('');}}
   async function prepare(){
     setError('');setImages([]);setChecked('');setConfirm(false);
+    let lookingUpModels=true;
     try{
       setBusy('Finding entrance model variants…');
       const presentation=await prepareModels(drafts,bosses,contexts);
+      lookingUpModels=false;
       if(!mounted.current)return;
       setBusy('Checking the latest plugin source…');
       const result=await prJSON('/prepare',{...input,presentation,proposalVersion:PROPOSAL_VERSION,schemaHash:SCHEMA_HASH});if(!mounted.current)return;
@@ -78,7 +91,9 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
         const next=await renderEvidence(result.evidence.panels.filter((p:any)=>!reused[p.id]),value=>{if(mounted.current)setBusy(value);});
         if(mounted.current)setImages(result.evidence.panels.map((p:any)=>reused[p.id]?{id:p.id,url:reused[p.id],png:''}:next.find(image=>image.id===p.id)).filter(Boolean) as EvidenceImage[]);
       }
-    }catch(e){handleError(e);}finally{if(mounted.current)setBusy('');}
+    }catch(e){
+      handleError(e,lookingUpModels?'Couldn’t load entrance model data. Check your connection and retry the preview.':undefined);
+    }finally{if(mounted.current)setBusy('');}
   }
   function publishedImages(record:any):EvidenceImage[]{
     return record.evidence.panels.flatMap(({id}:{id:string})=>{
@@ -195,7 +210,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
             {confirm&&!complete?<div className="submit-confirm">
               <h3>{update?'Update the existing PR':'Publish for review'}</h3>
               <p>{update?'This will commit the changes to your existing PR branch and replace its title, description and screenshot links. The discussion stays on the same PR.':'The helper will create or use your public fork, commit the code and screenshots on separate branches, and open a ready-for-review PR under your GitHub account.'}</p>
-              <p>Maintainers can review and request changes. Nothing merges automatically. Your local drafts stay saved.</p>
+              <p>Maintainers can review and request changes. Nothing merges automatically. Submitting won’t delete your drafts.</p>
               {description}
             </div>:<>
               <nav className="pr-tabs" aria-label="Pull request preview">
@@ -205,7 +220,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
                 <h3>{preview.title}</h3>
                 <p>{merged?'The maintainers merged this revision. Sync the plugin in Workspace before starting a follow-up edit.':closed?'This pull request closed without merging. Read the discussion before preparing a new PR from the saved drafts.':'This revision is open for review. Follow checks and comments on GitHub. If changes are requested, edit the saved drafts and prepare another preview to update this PR.'}</p>
                 <a className="primary" href={preview.pr.url} target="_blank" rel="noreferrer">Open pull request <Icon name="external" size={16}/></a>
-                <p>Your drafts stay in this browser. You can find this submission again by previewing the same selection.</p>
+                <p>Preview the same selection again to find this submission.</p>
               </div>}
               {tab==='Changes'&&<div className="prepared-changes">
                 <p>Compared with {preview.branch} at {preview.baseSha.slice(0,7)}. Check Evidence for maps and Code for the exact patch.</p>
@@ -228,7 +243,7 @@ export default function PRComposer({drafts,bosses,contexts,onClose,onBack}:{onBa
       <footer className="submit-footer">
         {error&&<div role="alert" className="submit-error">{error}</div>}
         <div className="submit-hint" role="status">
-          {busy?<><span className="loading-spinner"/>{busy}</>:sessionPending?'Checking GitHub sign-in…':!login?'Sign in to continue.':complete?(checked?'Status checked at '+checked:'Local drafts kept.'):working||uncertain?'Check status before retrying. GitHub may still be processing this submission.':!preview?'Preparing a preview won’t publish a PR.':!ready?'Screenshots incomplete. Refresh the preview to continue.':confirm&&preview.status==='retry'?'Retry uses this submission and keeps any completed steps.':confirm?(!title.trim()?'Enter a PR title.':quantity(names.length,'encounter')+' · '+quantity(scope!.total,'screenshot')):'Review the changes, then confirm the title and introduction.'}
+          {busy?<><span className="loading-spinner"/>{busy}</>:sessionPending?'Checking GitHub sign-in…':!login?'Sign in to continue.':complete?(checked?'Status checked at '+checked:'Drafts kept.'):working||uncertain?'Check status before retrying. GitHub may still be processing this submission.':!preview?'Preparing a preview won’t publish a PR.':!ready?'Screenshots incomplete. Refresh the preview to continue.':confirm&&preview.status==='retry'?'Retry uses this submission and keeps any completed steps.':confirm?(!title.trim()?'Enter a PR title.':quantity(names.length,'encounter')+' · '+quantity(scope!.total,'screenshot')):'Review the changes, then confirm the title and introduction.'}
         </div>
         <div className="submit-buttons">
           {complete?<>{closed&&<button disabled={!!busy||!login} onClick={prepare}>Prepare a new PR</button>}

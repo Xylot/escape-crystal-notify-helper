@@ -85,7 +85,7 @@ export default function EncounterEditor(p:Props) {
     const next={...p.draft,...pick(working,SECTIONS[section])} as Draft;
     try{
       if(!unchanged(next))validateChange(draftChange(next));
-      p.onApply(next,context);setStatus(`${LABELS[section]} saved in this browser.`);cancel();return next;
+      p.onApply(next,context);setStatus(`${LABELS[section]} changes applied.`);cancel();return next;
     }catch(e){setError((e as Error).message.replace(/^[A-Z0-9_]+: /,''));return null;}
   }
   function resolvePending(save:boolean){
@@ -127,7 +127,7 @@ export default function EncounterEditor(p:Props) {
       onUndo={p.onUndo} onRedo={p.onRedo} canUndo={p.canUndo&&!section} canRedo={p.canRedo&&!section}
       sources={sources} toggleSources={()=>{root.current?.scrollTo({top:0});setSources(v=>!v);}}
       steps={['overview',...sections,'review']} active={section??(review?'review':'overview')} onGo={go}
-      dirty={dirty} changed={changed} status={dirty?'Unapplied changes':p.saved?(p.storageError?'Draft in memory only':'Draft saved locally'):'Matches plugin'}/>
+      dirty={dirty} storageError={p.storageError} changed={changed} status={dirty?'Unapplied changes':p.saved?(p.storageError?'Draft in memory only':'Draft saved locally'):'Matches plugin'}/>
     <ReviewBanner draft={p.draft} onDone={()=>p.update({needsReview:false})}/>
     {sources&&<div className="edit-sources"><BossImageSource title={p.boss.wikiTitle} dungeon={usesLocationMap(p.boss)}/><SourcesPanel boss={p.boss}/><button disabled={!!p.busy} onClick={p.onLoad}>{p.busy?'Loading…':'Refresh wiki locations'}</button></div>}
     <p className="sr-only" role="status">{status}</p>
@@ -138,7 +138,7 @@ export default function EncounterEditor(p:Props) {
       {section==='details'&&<div className="edit-details-form">
         <label className="field">Name<input value={working.name} maxLength={160} onChange={event=>update({name:event.target.value})}/></label>
         <fieldset><legend>Who loses hardcore status here?</legend><DeathChoice value={working.deathType} onChoose={value=>update({deathType:value as Draft['deathType']})}/></fieldset>
-        {isEncounter(working)&&<><fieldset><legend>Crystal limit</legend><CrystalLimit draft={working} update={update}/></fieldset>
+        {isEncounter(working)&&<><fieldset><legend>Teleport delay</legend><CrystalLimit draft={working} update={update}/></fieldset>
           <fieldset><legend>Side panel icon</legend><SidePanelIcon boss={p.boss} draft={working} update={update} autofill={false}/></fieldset>
           <fieldset><legend>Special rules</legend><SpecialRules draft={working} update={update}/></fieldset></>}
       </div>}

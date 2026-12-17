@@ -91,8 +91,8 @@
 .death-answers { grid-template-columns:repeat(3,minmax(0,1fr)); }
 
 /* ---- Crystal limit ---- */
-.crystal-limit .timer-face input { font-size:56px; }
-.timer-face.is-default input::placeholder { opacity:.35; }
+.crystal-limit .timer-face input { font-size:clamp(32px, 20cqi, 56px); }
+.timer-face.is-default input::placeholder { opacity:.76; }
 .crystal-limit .timer-presets { flex-wrap:wrap; }
 
 /* ---- Special rules ---- */

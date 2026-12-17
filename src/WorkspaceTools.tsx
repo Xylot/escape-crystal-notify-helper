@@ -7,7 +7,7 @@ import type {Action,Reports} from './useWorkspaceUpdates';
 
 type Props={
   snapshot:Snapshot; areas:Area[]; drafts:Draft[]; ready:boolean; areaError:string;
-  busy:string; running?:Action; reports:Reports; storageError:boolean;
+  busy:string; running?:Action; reports:Reports; storageError:boolean; download:()=>void;
   editor:boolean; guide:()=>void; review:()=>void; reviewCount:number;
   perform:(action:Action)=>void; close:()=>void; add:()=>void; browse:()=>void; resume:()=>void;
 };
@@ -32,11 +32,14 @@ export default function WorkspaceTools(p:Props){
           <button onClick={p.review} disabled={!p.reviewCount}><Icon name="check"/>Review changes ({p.reviewCount})</button>
         </nav>}
         <div className="tools-check">
-          <p>Compare your saved copies with GitHub and the OSRS Wiki without changing your workspace.</p>
+          <p>Check GitHub and the OSRS Wiki for updates. You choose what to sync.</p>
           <button className="primary" disabled={disabled} onClick={()=>p.perform('check')}><Icon name="sync" size={16}/>{running==='check'?'Checking…':'Check for updates'}</button>
         </div>
       </header>
-      {p.storageError&&<p role="alert">Browser storage is unavailable. Download your proposal before leaving.</p>}
+      {p.storageError&&<div className="tools-warning" role="alert">
+        <p>Saving is paused. Apply any open edits before downloading a copy of your drafts and library.</p>
+        <button onClick={p.download}>Download workspace</button>
+      </div>}
       <div className="tools-sources" aria-live="polite">
         {(['plugin','wiki'] as const).map(source=>{
           const plugin=source==='plugin', report=reports[source];
@@ -52,7 +55,7 @@ export default function WorkspaceTools(p:Props){
               <h3>{plugin?'Plugin data':'Wiki catalog'}</h3>
               <span data-state={state}>{status}</span>
             </div>
-            <p>{plugin?'Check before exporting or after a pull request merges. Sync if GitHub has changed so you compare drafts with the latest plugin areas.':'Refresh when a boss, dungeon or location is missing. This updates the lists and map version. Individual encounter maps stay as saved.'}</p>
+            <p>{plugin?'Sync before exporting or after a pull request merges to compare drafts with the latest plugin areas.':'Refresh to find missing encounters and update the map version. Saved encounter maps stay unchanged.'}</p>
             <div className="tools-meta">
               <div>{plugin?<strong>{p.areas.length} plugin areas{s.baseCommit&&<> · <a href={pluginBlobUrl(undefined,s.baseCommit)} target="_blank" rel="noreferrer" title="View the saved plugin area table">{s.baseCommit.slice(0,7)} <Icon name="external" size={12}/></a></>}</strong>:
                 <strong>{s.candidates.length} bosses &amp; raids · {s.dungeons?.length??0} dungeons · {(s.locations?.length??0).toLocaleString()} locations</strong>}

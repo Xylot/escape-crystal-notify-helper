@@ -43,13 +43,13 @@ export default function ReviewQueue({ notice,initialSelection,drafts, snapshot, 
     <header className="queue-header">
       <button className="close" onClick={onClose} aria-label="Close review">×</button>
       <h2 id="review-title">Review & export</h2>
-      <p>Choose the encounters to include. Ready drafts start selected.</p>
+      <p>{initialSelection?'Check the selected drafts and add any others you want to include.':'Ready drafts start selected. Expand a draft to check its changes.'}</p>
       <div className="queue-controls">
         <div className="comparison-mode" role="group" aria-label="Preview format">
           <button aria-pressed={!code} onClick={()=>setCode(false)}>Drafts ({drafts.length})</button>
           <button aria-pressed={code} disabled={!changes.length||!!issue} onClick={()=>setCode(true)}>Selected patch</button>
         </div>
-        {!code&&drafts.length>0&&<button onClick={()=>setSelected(selected.length?[]:ready())}>{selected.length?'Clear selection':'Select ready drafts'}</button>}
+        {!code&&drafts.length>0&&<button disabled={!selected.length&&!ready().length} onClick={()=>setSelected(selected.length?[]:ready())}>{selected.length?'Clear selection':'Select ready drafts'}</button>}
       </div>
     </header>
     <div className="queue-body">
@@ -86,7 +86,7 @@ export default function ReviewQueue({ notice,initialSelection,drafts, snapshot, 
         <span>{added} new · {changes.length-added} edited</span>
       </div>
       {notice&&<p className="export-feedback" role="status">{notice}</p>}
-      {issue&&<p className="export-issue" role="status">{issue}</p>}
+      {issue&&<p className="export-issue" role="status">{changes.length?issue:'Select a draft to preview or export its changes.'}</p>}
       <div className="queue-buttons">
         <button disabled={!!issue} onClick={()=>onExport('copy',ids)}>Copy proposal</button>
         <button disabled={!!issue} onClick={()=>onExport('patch',ids)}>Download patch</button>

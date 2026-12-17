@@ -1,5 +1,5 @@
 import {Feedback} from './Feedback';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import type {Boss,Draft,Snapshot} from './types';
 import type {Destination} from './EditorHeader';
 import type {Activity} from './useDraftActivity';
@@ -8,6 +8,7 @@ import {exportProblem} from './core/drafts.mjs';
 import {areaType} from './core/plugin/types.mjs';
 import {useExportOptions} from './useExportOptions';
 import {Icon} from './Icons';
+import CatalogSearch from './CatalogSearch';
 import Menu from './Menu';
 import BossPortrait from './BossPortrait';
 
@@ -32,15 +33,6 @@ export default function Drafts(p:Props){
   const [discard,setDiscard]=useState<string>();
   const [removed,setRemoved]=useState<{id:string;name:string}>();
   const lookup=useRef<HTMLInputElement>(null);
-  useEffect(()=>{
-    function focus(event:KeyboardEvent){
-      if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!lookup.current?.closest('[inert]')&&document.activeElement!==lookup.current){
-        event.preventDefault();lookup.current?.focus();lookup.current?.select();
-      }
-    }
-    document.addEventListener('keydown',focus);
-    return ()=>document.removeEventListener('keydown',focus);
-  },[]);
   const all=useMemo(()=>p.bosses.filter(b=>p.drafts[b.id]).map(b=>{
     const draft=p.drafts[b.id], activity=p.activity[b.id];
     const progress=draftProgress(draft,activity?.step);
@@ -68,9 +60,10 @@ export default function Drafts(p:Props){
         <nav className="coverage-tabs" aria-label="Draft status">{['All drafts','In progress','Needs review','Ready'].map(tab=>
           <button key={tab} aria-pressed={tab===p.status} onClick={()=>p.setStatus(tab)}>{tab} <span>{tab==='All drafts'?all.length:all.filter(r=>r.status===tab).length}</span></button>)}</nav>
         <div className="filters">
-          <label className="lookup"><Icon name="search"/><input ref={lookup} aria-keyshortcuts="/" type="search" aria-label="Search drafts" placeholder="Search drafts…" value={p.search} onChange={e=>p.setSearch(e.target.value)}/>{!p.search&&<kbd>/</kbd>}</label>
+          <CatalogSearch inputRef={lookup} drafts value={p.search} onChange={p.setSearch}/>
           <select aria-label="Sort drafts" value={p.sort} onChange={e=>p.setSort(e.target.value)}><option value="recent">Recently edited</option><option value="name">Name A–Z</option></select>
         </div>
+        <span className="sr-only" role="status">{rows.length} {rows.length===1?'draft':'drafts'}</span>
         <div className="draft-list">
           {rows.map(({b,draft,name,progress,problem,status,edited})=><article className="draft-row" key={b.id}>
             <button id={'encounter-'+b.id} className="draft-name" onClick={()=>p.open(b,progress.resume)}>

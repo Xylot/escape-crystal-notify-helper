@@ -17,7 +17,7 @@ type Props = {
   onUndo: () => void; onRedo: () => void; canUndo: boolean; canRedo: boolean;
   sources: boolean; toggleSources: () => void;
   steps: Destination[]; active: Destination; onGo: (id: Destination) => void;
-  status: string; dirty?: boolean; changed?: Section[]; complete?: Destination[];
+  status: string; storageError: boolean; dirty?: boolean; changed?: Section[]; complete?: Destination[];
 };
 
 export default function EditorHeader(p: Props) {
@@ -28,7 +28,7 @@ export default function EditorHeader(p: Props) {
       </button>
       <BossPortrait boss={p.boss} compact/>
       <div className="editor-name"><h1 title={p.name}>{p.name || p.boss.name}</h1>
-      <span className="editor-status" data-pending={p.dirty} role="status">{p.status}</span></div>
+      <span className="editor-status" data-pending={p.dirty||p.storageError} role="status">{p.status}</span></div>
       <div className="editor-tools">
         <button aria-label="Undo" title="Undo" disabled={!p.canUndo} onClick={p.onUndo}>↶</button>
         <button aria-label="Redo" title="Redo" disabled={!p.canRedo} onClick={p.onRedo}>↷</button>

@@ -45,7 +45,7 @@
   .field-guide nav { display:none }
   .guide-brand { margin:0; font-size:13px }
   .field-guide aside select { display:block; font-size:13px; color-scheme:dark; color:#eeeaff; background:#302c45; border-color:#544d70; width:auto; min-width:0; max-width:62%; padding:7px }
-  .field-guide .close { top:14px; right:10px; color:white; background:transparent; border:0 }
+  .modal.field-guide .close { top:14px; right:6px; color:white; background:transparent; border:0 }
   .guide-body { padding:22px }
   .field-guide h2 { font-size:28px }
   .guide-page footer { padding:12px 18px }

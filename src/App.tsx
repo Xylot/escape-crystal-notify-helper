@@ -90,10 +90,15 @@ export default function App() {
   useEffect(()=>{try{localStorage.setItem(NOT_PLANNED_STORAGE,JSON.stringify(notPlanned));}catch{/* Only hides cards. */}},[notPlanned]);
   const [pageSize,setPageSizeState]=useState(()=>readPageSize(preferences)),[libraryLimit,setLibraryLimit]=useState(()=>firstLimit(readPageSize(preferences)));
   useEffect(()=>{try{localStorage.setItem(PAGE_SIZE_STORAGE,String(pageSize));}catch{/* Falls back to the default. */}},[pageSize]);
-  const [librarySort,setLibrarySort]=useState('name'),[libraryLayout,setLibraryLayout]=useState<'grid'|'list'>('list');
+  const [librarySort,setLibrarySort]=useState('name');
+  const [libraryLayout,setLibraryLayout]=useState<'grid'|'list'>(()=>{
+    try{return localStorage.getItem('escape-crystal-layout:v1')==='grid'?'grid':'list';}
+    catch{return 'list';}
+  });
+  useEffect(()=>{try{localStorage.setItem('escape-crystal-layout:v1',libraryLayout);}catch{/* Session only. */}},[libraryLayout]);
   const returnFocus=useRef<string|null>(null);
   const libraryScroll=useRef<number|null>(null);
-  // A larger page size shows more at once; a smaller one keeps the cards already shown.
+  // Changing page size starts a new page.
   function setPageSize(size:number){setPageSizeState(size);setLibraryLimit(firstLimit(size));}
   const [links,setLinks]=useState<Record<string,string>>(()=>readLinks(preferences)),[linkTarget,setLinkTarget]=useState<Boss|null>(null);
   useEffect(()=>{try{localStorage.setItem(LINKS_STORAGE,JSON.stringify(links));}catch{/* Only changes how rows read. */}},[links]);
@@ -115,18 +120,43 @@ export default function App() {
   const activity=useDraftActivity(drafts,ready&&!temporary,view==='editor'?active:null,step);
   const [draftStatus,setDraftStatus]=useState('All drafts'),[draftSort,setDraftSort]=useState('recent');
   const [editorRevision,setEditorRevision]=useState(0);
+  const blocked=toolsOpen||modal||review||help||!!prIds||!!linkTarget;
+  const opener=useRef<HTMLElement|null>(null);
+  // Keep the original trigger when switching directly between dialogs.
+  useLayoutEffect(()=>{
+    if(!blocked){
+      if(opener.current?.isConnected)opener.current.focus({preventScroll:true});
+      opener.current=null;
+      return;
+    }
+    const overflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
+    return ()=>{document.body.style.overflow=overflow;};
+  },[blocked]);
   useEffect(()=>{
-    if(!toolsOpen&&!modal&&!review&&!help&&!prIds)return;
-    const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;document.body.style.overflow='hidden';
-    const dialog=document.querySelector<HTMLElement>('[role="dialog"]');
-    const focusable=()=>Array.from(dialog?.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input,select,textarea,summary')??[]).filter(e=>e.getClientRects().length>0);
-    (dialog?.querySelector<HTMLElement>('[data-autofocus]')??focusable()[0])?.focus();
+    if(!blocked)return;
+    const dialog=document.querySelector<HTMLElement>('.modal-backdrop [role="dialog"]');
+    if(!dialog)return;
+    const focusable=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button,a[href],input,select,textarea,summary,[tabindex]'))
+      .filter(e=>e.tabIndex>=0&&!e.matches(':disabled')&&e.getClientRects().length>0);
+    (dialog.querySelector<HTMLElement>('[data-autofocus]')??focusable()[0])?.focus();
     const listener=(event:KeyboardEvent)=>{
-      if(event.key==='Escape'){setToolsOpen(false);setModal(false);setReview(false);setHelp(false);setPRIds(null);}
-      if(event.key==='Tab'){const elements=focusable(),first=elements[0],last=elements.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
+      if(event.defaultPrevented)return;
+      if(event.key==='Escape'){
+        event.preventDefault();
+        setToolsOpen(false);setModal(false);setReview(false);setHelp(false);setPRIds(null);setLinkTarget(null);
+      }
+      if(event.key!=='Tab')return;
+      const elements=focusable(),first=elements[0],last=elements.at(-1);
+      const active=document.activeElement;
+      if(!dialog.contains(active)||active===(event.shiftKey?first:last)){
+        event.preventDefault();
+        (event.shiftKey?last:first)?.focus();
+      }
     };
-    document.addEventListener('keydown',listener);return()=>{document.removeEventListener('keydown',listener);document.body.style.overflow=overflow;previous?.focus();};
-  },[toolsOpen,modal,review,help,!!prIds]);
+    document.addEventListener('keydown',listener);
+    return ()=>document.removeEventListener('keydown',listener);
+  },[blocked,toolsOpen,modal,review,help,!!prIds,!!linkTarget]);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -172,6 +202,9 @@ export default function App() {
     }catch{setNotice('Still unavailable. You can keep using the saved library.');}
     finally{setChecking(false);}
   }
+  function downloadWorkspace(){
+    saveFile('escape-crystal-workspace.json',JSON.stringify({version:2,drafts,imports,snapshot}),'application/json');
+  }
   const saveWorkspace=useCallback((retry=false)=>{
     if(!ready||temporary)return;
     try{
@@ -200,7 +233,7 @@ export default function App() {
   const notPlannedIds=useMemo(()=>new Set(notPlanned),[notPlanned]);
   const filtered=bosses.filter(b=>(filter!=='all'||category!=='all'||!!query||inDefaultView(b))&&matchesQuery(b,query)&&(category==='all'||category==='full'||(category==='encounters'&&!coverageOnly(b))||(category==='places'&&coverageOnly(b))||b.categories?.includes(category))&&inTab({filter,supported:supported(b),draft:!!drafts[b.id],hasMaps:!!b.maps.length,hasEntry:!!b.entry,notPlanned:notPlannedIds.has(b.id)}));
   const notPlannedCount=bosses.filter(b=>notPlannedIds.has(b.id)&&!supported(b)).length;
-  // Not-planned encounters stay out of the "other tabs" count: All encounters doesn't show them.
+  // Not-planned encounters stay out of the "other tabs" count: the full catalog hides them.
   const otherMatches=query&&!filtered.length?bosses.filter(b=>matchesQuery(b,query)&&!(notPlannedIds.has(b.id)&&!supported(b))).length:0;
   const hiddenMatches=query&&!filtered.length?bosses.filter(b=>matchesQuery(b,query)&&notPlannedIds.has(b.id)&&!supported(b)).length:0;
   const changes=Object.values(drafts).filter(d=>!encounterExclusion(d));
@@ -312,13 +345,15 @@ export default function App() {
     backup={()=>saveFile('escape-crystal-recovery.json',issue?.raw??'','application/json')}
     temporary={()=>{setIssue(undefined);setTemporary(true);setStorageError(true)}}/>;
   const locations=view==='editor'&&locationTask?.id===active?locationTask:undefined;
-  const blocked=toolsOpen||modal||review||help||!!prIds||!!linkTarget;
   const existingEditor=!!draft?.baseRaw&&draft.editFlow!=='fresh';
   return <div className={`app-shell ${view==='editor'?'authoring-view':'library-view'}`} onClickCapture={event=>{
     const target=(event.target as HTMLElement).closest<HTMLElement>('button,a,summary');
+    if(!blocked&&target){
+      opener.current=target.closest('.tool-menu')?.querySelector('button')??target;
+    }
     if(editGuard.current&&target?.closest('.masthead')&&!target.matches('[data-guide],[data-workspace]')){event.preventDefault();event.stopPropagation();editGuard.current(()=>{editGuard.current=null;target.click();});}
   }}>
-    <a className="skip-link" href="#main-content">Skip to content</a>
+    <a inert={blocked} className="skip-link" href="#main-content">Skip to content</a>
     <header className="masthead" inert={blocked}>
       <a className="wordmark" href="#" onClick={e=>{e.preventDefault();navigateLibrary();}}><Crystal/><span>Escape Crystal</span></a>
       <nav aria-label="Workspace">
@@ -336,12 +371,12 @@ export default function App() {
         <button className="review-button" disabled={!changes.length} onClick={()=>{setQueueSelection(undefined);setReview(true);}}>Review changes <span>{changes.length}</span></button>
       </div>
     </header>
-    {notice&&!review&&!prIds&&!toolsOpen&&<div className="notice" role="status">{notice.message}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
+    {notice&&!blocked&&<div className="notice" role="status">{notice.message}<button aria-label="Dismiss message" onClick={()=>setNotice('')}>×</button></div>}
     {busy&&!toolsOpen&&<div className="busy" role="status">{busy}…</div>}
     <div className="advisories" inert={blocked}>
       {storageError&&<Advisory warning title={temporary?'Temporary session':'Changes aren’t saving'} detail={temporary?'Local saving is off. Download your work before leaving.':'Allow site storage or free up space, then retry before closing this tab.'}>
         {!temporary&&<button onClick={()=>saveWorkspace(true)}>Retry saving</button>}
-        <button onClick={()=>saveFile('escape-crystal-workspace.json',JSON.stringify({version:2,drafts,imports,snapshot}),'application/json')}>Download workspace</button>
+        <button onClick={downloadWorkspace}>Download workspace</button>
       </Advisory>}
       {areaError&&<Advisory warning title="Plugin areas couldn’t load." detail="Coverage may be incomplete. Sync the plugin before reviewing changes.">
         <button onClick={()=>setToolsOpen(true)}>Open workspace tools</button>
@@ -359,12 +394,12 @@ export default function App() {
         open={select} browse={()=>navigateLibrary()} importWiki={openImport} previous={past.at(-1)?.drafts} remove={deleteDraft} undo={undo}
         review={id=>{setQueueSelection([id]);setReview(true)}} search={search} setSearch={setSearch}
         status={draftStatus} setStatus={setDraftStatus} sort={draftSort} setSort={setDraftSort}/>
-      :view==='discover'?<Discovery hiddenMatches={hiddenMatches} workspace={()=>setToolsOpen(true)} bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} notPlanned={notPlannedIds} notPlannedCount={notPlannedCount} onToggleNotPlanned={toggleNotPlanned} onLink={setLinkTarget} onUnlink={id=>{linkArea(id,null);setNotice('Unlinked. It needs coverage again.');}} pageSize={pageSize} setPageSize={setPageSize} limit={libraryLimit} setLimit={setLibraryLimit} sort={librarySort} setSort={setLibrarySort} layout={libraryLayout} setLayout={setLibraryLayout} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} otherMatches={otherMatches}/>
+      :view==='discover'?<Discovery storageError={storageError} hiddenMatches={hiddenMatches} workspace={()=>setToolsOpen(true)} bosses={filtered} onSelect={select} drafts={drafts} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} category={category} setCategory={setCategory} categories={categories} onImport={openImport} notPlanned={notPlannedIds} notPlannedCount={notPlannedCount} onToggleNotPlanned={toggleNotPlanned} onLink={setLinkTarget} onUnlink={id=>{linkArea(id,null);setNotice('Unlinked. It needs coverage again.');}} pageSize={pageSize} setPageSize={setPageSize} limit={libraryLimit} setLimit={setLibraryLimit} sort={librarySort} setSort={setLibrarySort} layout={libraryLayout} setLayout={setLibraryLayout} total={bosses.length} unsupported={unsupportedCount} supportedCount={bosses.length-unsupportedCount} otherMatches={otherMatches}/>
       :boss&&draft&&existingEditor?<EncounterEditor initialStep={step} onStep={setStep} key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} storageError={storageError} busy={locations&&!locations.failed?'locations':''} onApply={applyEdit} update={update} context={evidenceContexts[boss.id]??{}} onWorkspace={()=>setToolsOpen(true)} backLabel={filter==='drafts'?'My drafts':'Library'} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onLoad={()=>loadLocations()} onError={setNotice} onCreatePR={prEnabled?openPR:undefined} onExport={exportData} registerGuard={registerEditGuard} onStartFresh={startFresh}/>
       :boss&&draft?<AreaEditor key={`${boss.id}:${editorRevision}`} boss={boss} draft={draft} snapshot={snapshot} areas={areas} saved={!!drafts[boss.id]} storageError={storageError} busy={locations&&!locations.failed?'locations':''} step={step==='overview'?'coverage':step} setStep={setStep} update={update} onLoad={()=>loadLocations()} onError={setNotice} onWorkspace={()=>setToolsOpen(true)} backLabel={filter==='drafts'?'My drafts':'Library'} onBack={backToLibrary} onDiscard={()=>deleteDraft(boss.id)} canUndo={!!past.length} canRedo={!!future.length} onUndo={undo} onRedo={redo} onCreatePR={prEnabled?openPR:undefined} context={evidenceContexts[boss.id]} onContext={saveContext} onImage={id=>setEvidenceContexts(previous=>({...previous,[boss.id]:{...previous[boss.id],entranceImage:id}}))} onExport={exportData} bosses={bosses} onSelect={select}/>
       :<Feedback title="Encounter unavailable" detail="This entry is no longer in your library. Choose another encounter to continue."><button onClick={()=>navigateLibrary()}>Back to library</button></Feedback>}
     </main>
-    {toolsOpen&&<WorkspaceTools snapshot={snapshot} areas={areas} drafts={changes} areaError={areaError} ready={ready} storageError={storageError}
+    {toolsOpen&&<WorkspaceTools download={downloadWorkspace} snapshot={snapshot} areas={areas} drafts={changes} areaError={areaError} ready={ready} storageError={storageError}
       busy={busy} {...updates} editor={view==='editor'} reviewCount={changes.length}
       guide={()=>{setToolsOpen(false);setHelp(true)}} review={()=>leaveTools(()=>{setQueueSelection(undefined);setReview(true)})} close={()=>setToolsOpen(false)} add={()=>leaveTools(openImport)}
       browse={()=>leaveTools(()=>navigateLibrary())} resume={()=>leaveTools(()=>navigateLibrary('drafts'))}
@@ -372,7 +407,7 @@ export default function App() {
         if(action==='check'||!editGuard.current)void updates.perform(action);
         else leaveTools(()=>{setToolsOpen(true);void updates.perform(action)});
       }}/>}
-    {help&&<Guide close={()=>setHelp(false)} step={view==='editor'?step:undefined}
+    {help&&<Guide storageError={storageError} close={()=>setHelp(false)} step={view==='editor'?step:undefined}
       encounter={view==='editor'?draft?.name||boss?.name:undefined}
       coverageOnly={view==='editor'&&!!draft&&coverageOnly(draft)}
       path={view==='editor'?(existingEditor?'existing':coverageOnly(draft)?'places':'encounters')

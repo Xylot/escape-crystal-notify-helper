@@ -50,7 +50,7 @@ export default function AreaReview({draft,snapshot,areas,saved,readOnly,update,o
     <div className="work-heading"><div><h2>Review changes</h2><p>{draft.baseRaw?'Compared with the plugin entry you started from.':'Check the settings for this new encounter.'}</p></div><span className={`review-readiness ${blocked?'pending':'ready'}`}><Icon name={blocked?'file':'check'} size={15}/>{readOnly?'Read only':!saved?'No changes yet':issue?'Needs attention':'Ready to export'}</span><button className="phone-export" onClick={()=>{exportCard.current?.focus({preventScroll:true});exportCard.current?.scrollIntoView({block:'start'})}}>Export options ↓</button></div>
     <DraftChanges draft={draft} onEdit={readOnly?undefined:onEdit}/>
     {!blocked&&<details className="review-code" onToggle={event=>setShowCode(event.currentTarget.open)}><summary>Preview patch</summary>{showCode&&<DraftPatch snapshot={snapshot} drafts={[draft]}/>}</details>}
-    {!coverageOnly(draft)&&<details className="review-code"><summary>Edit special rules</summary><fieldset disabled={readOnly} className="authoring-fields"><SpecialRules draft={draft} update={update}/></fieldset></details>}
+    {!coverageOnly(draft)&&<details className="review-code"><summary>{readOnly?'View':'Edit'} special rules</summary><fieldset disabled={readOnly} className="authoring-fields"><SpecialRules draft={draft} update={update}/></fieldset></details>}
     {draft.entrance&&<EntranceModelReferences ids={draft.entrance.ids} objectType={gamevalType(draft.entrance.kind)} selection={entranceImage}/>}
     <KeptRules draft={draft}/>
     <OverlapNotes draft={draft} areas={areas}/>
@@ -65,7 +65,7 @@ export default function AreaReview({draft,snapshot,areas,saved,readOnly,update,o
     <button className={onCreatePR?'':'primary'} disabled={blocked} onClick={()=>onExport('json',[draft.id])}><Icon name="file"/> Download proposal</button>
     <button disabled={blocked} onClick={()=>onExport('patch',[draft.id])}>Download patch</button>
     <button disabled={blocked} onClick={()=>onExport('copy',[draft.id])}>Copy proposal</button>
-    <p className="export-note">Nothing is sent automatically. Give the proposal to a maintainer, or run the plugin’s contribution workflow.</p>
+    <p className="export-note">Share the JSON proposal with a maintainer or download a patch to apply locally. Downloads stay on your device.</p>
     <a href={pluginBlobUrl('.github/workflows/content-proposal.yml')} target="_blank" rel="noreferrer">Open the maintainer workflow <Icon name="external" size={13}/></a>
   </aside></div>;
 }

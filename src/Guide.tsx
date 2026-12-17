@@ -5,7 +5,7 @@ import type {Destination} from './EditorHeader';
 type Path='encounters'|'places'|'existing';
 type Topic=Destination|'start'|'share';
 type Props={
-  path:Path; step?:Destination; encounter?:string; coverageOnly:boolean;
+  storageError:boolean; path:Path; step?:Destination; encounter?:string; coverageOnly:boolean;
   close:()=>void; browse:(path:Path)=>void; importWiki:(path:Path)=>void; drafts:()=>void;
 };
 const chapters:Record<Topic,[string,IconName,string]>={
@@ -87,7 +87,7 @@ export default function Guide(p:Props){
               <button onClick={()=>p.browse(path)}><Icon name="compass" size={16}/>{editing?'Browse supported':'Find encounters needing coverage'}</button>
               {!editing&&<button onClick={()=>p.importWiki(path)}><Icon name="plus" size={16}/>Add from wiki</button>}
             </div></>:<p><strong>{paths[path][0]}</strong> · {paths[path][1]} Close the guide to return to {p.encounter}.</p>}
-            <p className="guide-note">{editing?'Open a result in Supported. Use Apply changes to save each edited section to your local draft. Reopen Guide for help with your current step.':'Open a result in Needs coverage, or paste a page URL in Add from wiki. New drafts save in this browser as you edit. Reopen Guide for help with your current step.'}</p>
+            <p className="guide-note">{editing?'Open a result in Supported. Use Apply changes to save each edited section to your local draft. Reopen Guide for help with your current step.':'Open a result in Needs coverage or paste a wiki URL in Add encounter. Choose a death rule for a boss or select a region for a place to start a draft.'}</p>
           </>}
           {topic==='overview'&&<>
             <p>Read the current rules and map before making changes. If another area covers this encounter, open the linked area to edit it.</p>
@@ -120,7 +120,7 @@ export default function Guide(p:Props){
             <p>Open Review and read the settings as a player would experience them. Return to a section to fix anything unexpected.</p>
             <dl><dt>Trace a route</dt><dd>Check a safe tile, the first dangerous tile and the far edge of the area. Verify the floor and death rule{!places&&!p.coverageOnly?' and test the way in':''}.</dd>
               <dt>Inspect the changes</dt><dd>{editing?'Compare the original values with your edits.':'Check each new setting against your sources.'} Resolve any issues shown. Ready to export means the draft passes the editor’s checks. You still need to confirm the game behavior.</dd>
-              <dt>Take a break</dt><dd>Drafts stay in this browser. My drafts shows what’s unfinished and lets you resume at the last section.</dd></dl>
+              <dt>Take a break</dt><dd>{p.storageError?'Saving is paused. Download your workspace before leaving this tab.':'Drafts stay in this browser. Open My drafts to resume at the last section.'}</dd></dl>
             {!p.encounter&&<div className="guide-links"><button onClick={p.drafts}><Icon name="file" size={16}/>Open My drafts</button></div>}
           </>}
           {topic==='share'&&<>

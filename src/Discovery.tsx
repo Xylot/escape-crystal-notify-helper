@@ -2,6 +2,7 @@ import {Feedback} from './Feedback';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Boss, Draft } from './types';
 import { Icon } from './Icons';
+import CatalogSearch from './CatalogSearch';
 import Menu from './Menu';
 import BossPortrait from './BossPortrait';
 import { PAGE_SIZES, firstLimit, nextLimit } from './core/library-view.mjs';
@@ -11,7 +12,7 @@ type Props = {
   search: string; setSearch: (value: string) => void; filter: string; setFilter: (value: string) => void;
   category: string; setCategory: (value: string) => void; categories: string[];
   workspace:()=>void; onImport: () => void;
-  total: number; unsupported: number; supportedCount: number; hiddenMatches:number;
+  storageError: boolean; total: number; unsupported: number; supportedCount: number; hiddenMatches:number;
   /** Encounters that match the search outside the current tab and collection. */
   otherMatches?: number;
   /** Encounters set aside as not planned, and how many of them still need coverage. */
@@ -29,23 +30,12 @@ export default function Discovery(p: Props) {
   useEffect(() => { if (lastKey.current !== listKey) { lastKey.current = listKey; setLimit(firstLimit(p.pageSize)); } }, [listKey]);
   const sorted = useMemo(() => [...p.bosses].sort((a, b) => sort === 'locations' ? b.maps.length - a.maps.length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)), [p.bosses, sort]);
   const core = p.filter === 'all' && !p.search.trim();
-  const tabs = [['all', 'All encounters'], ['new', 'Needs coverage'], ['supported', 'Supported'], ['unresolved', 'Needs locations'], ['notPlanned', 'Not planned']];
-  const collection=core&&p.category==='all'?'Core':p.category==='places'?'Places':p.category==='encounters'?'Bosses & raids':['full','all'].includes(p.category)?'':p.category;
+  const tabs = [['all', 'All statuses'], ['new', 'Needs coverage'], ['supported', 'Supported'], ['unresolved', 'Needs locations'], ['notPlanned', 'Not planned']];
+  const showingCore=core&&p.category==='all';
+  const collection=p.category==='places'?'Places':p.category==='encounters'?'Bosses & raids':['full','all'].includes(p.category)?'':p.category;
   const [filtersOpen,setFiltersOpen]=useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const lookup = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    function focusSearch(event: KeyboardEvent) {
-      if (event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
-      if ((event.target as HTMLElement)?.closest('input,select,textarea,[contenteditable],dialog,[role="dialog"]')) return;
-      if (lookup.current?.closest('[inert]')) return;
-      event.preventDefault();
-      lookup.current?.focus();
-      lookup.current?.select();
-    }
-    document.addEventListener('keydown', focusSearch);
-    return () => document.removeEventListener('keydown', focusSearch);
-  }, []);
   const controlsKey = listKey + '|' + layout + '|' + p.pageSize;
   const previousControls = useRef(controlsKey);
   useEffect(() => {
@@ -59,9 +49,9 @@ export default function Discovery(p: Props) {
     <header className="valley">
       <h1>Encounter library</h1>
         <div className="totals" aria-label="Library overview">
-          <span><Icon name="layers"/><b>{p.total}</b> encounters</span>
+          <span><Icon name="layers"/><b>{p.total.toLocaleString()}</b> encounters</span>
           <span><Icon name="shield"/><b>{p.supportedCount}</b> supported</span>
-          <span><Icon name="map"/><b>{p.unsupported}</b> need coverage</span>
+          <span><Icon name="map"/><b>{p.unsupported.toLocaleString()}</b> need coverage</span>
         </div>
       <button onClick={p.onImport}><Icon name="plus"/>Add encounter</button>
     </header>
@@ -77,10 +67,7 @@ export default function Discovery(p: Props) {
         </button>)}
       </nav>
       <div className="filters">
-        <label className="lookup"><Icon name="search"/>
-          <input ref={lookup} aria-keyshortcuts="/" aria-label="Search encounters" type="search" placeholder="Search encounters…" value={p.search} onChange={e => p.setSearch(e.target.value)}/>
-          {!p.search && <kbd aria-hidden="true">/</kbd>}
-        </label>
+        <CatalogSearch inputRef={lookup} all={showingCore} value={p.search} onChange={p.setSearch}/>
         <button className="phone-filter" aria-label="Filters" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><Icon name="layers" size={16}/>Filters{!filtersOpen&&(!['all','full'].includes(p.category)||sort!=='name')?' •':''}</button>
         <select aria-label="Encounter category" value={!core && p.category === 'all' ? 'full' : p.category} onChange={e => p.setCategory(e.target.value)}>
           {core && <option value="all">Core encounters</option>}
@@ -92,15 +79,16 @@ export default function Discovery(p: Props) {
         <select aria-label="Sort encounters" value={sort} onChange={e => setSort(e.target.value)}>
           <option value="name">Name A–Z</option><option value="locations">Locations first</option>
         </select>
-        <div className="layout-buttons" aria-label="Display layout">
+        <div className="layout-buttons" role="group" aria-label="Display layout">
           {(['grid','list'] as const).map(mode => <button key={mode} aria-label={mode === 'grid' ? 'Grid view' : 'List view'} aria-pressed={layout === mode} onClick={() => setLayout(mode)}><Icon name={mode}/></button>)}
         </div>
       </div>
       </div>
       <div className="match-count">
-        <span role="status">{p.bosses.length + (p.bosses.length === 1 ? ' encounter' : ' encounters')}{collection&&<span className="phone-label"> · {collection}</span>}</span>
+        <span role="status">{p.bosses.length.toLocaleString()}{showingCore?' core':''} {p.bosses.length===1?'encounter':'encounters'}{collection&&<span className="phone-label"> · {collection}</span>}</span>
+        {showingCore && <button className="clear-filters" onClick={reset}>Browse all <Icon name="arrow" size={14}/></button>}
         {(p.search || !['all','full'].includes(p.category) || p.filter!=='all') &&
-          <button className="clear-filters" onClick={()=>{p.setSearch('');p.setCategory('all');p.setFilter('all');}}>Clear filters <Icon name="close" size={14}/></button>}
+          <button className="clear-filters" onClick={reset}>Clear filters <Icon name="close" size={14}/></button>}
         <select aria-label="Encounters shown at a time" value={p.pageSize} onChange={e => p.setPageSize(Number(e.target.value))}>
           {PAGE_SIZES.map(size => <option key={size} value={size}>{size ? 'Show ' + size : 'Show all'}</option>)}
         </select>
@@ -109,7 +97,7 @@ export default function Discovery(p: Props) {
         {sorted.slice(0, limit).map(b => {
           const supported = !!b.entry || !!b.supportedBy?.length;
           const saved = p.drafts[b.id], aside = p.notPlanned.has(b.id);
-          const status = saved ? 'Draft saved' : b.linkedTo ? 'Covered by ' + b.supportedBy?.[0]?.name : supported ? 'Supported' : aside ? 'Not planned' : 'Needs coverage';
+          const status = saved ? (p.storageError?'Draft in memory':'Draft saved') : b.linkedTo ? 'Covered by ' + b.supportedBy?.[0]?.name : supported ? 'Supported' : aside ? 'Not planned' : 'Needs coverage';
           return <article className="entry" key={b.id}>
             <button id={'encounter-' + b.id} className="entry-open" onClick={() => p.onSelect(b)}>
               <BossPortrait boss={b}/>
@@ -136,7 +124,7 @@ export default function Discovery(p: Props) {
           <button onClick={p.workspace}>Open workspace tools</button><button onClick={p.onImport}>Add from the wiki</button>
         </Feedback>
         :p.otherMatches?<Feedback icon="search" title="No matches in this view" detail={p.otherMatches+(p.otherMatches===1?' encounter matches':' encounters match')+' your search in the full library.'}>
-          <button onClick={()=>{p.setCategory('all');p.setFilter('all')}}>Show in All encounters <Icon name="arrow" size={16}/></button>
+          <button onClick={()=>{p.setCategory('all');p.setFilter('all')}}>Search all categories <Icon name="arrow" size={16}/></button>
         </Feedback>
         :p.hiddenMatches?<Feedback icon="search" title="Found in Not planned" detail="These encounters were set aside. Open the list to review or restore them.">
           <button onClick={()=>{p.setCategory('all');p.setFilter('notPlanned')}}>View not planned</button>

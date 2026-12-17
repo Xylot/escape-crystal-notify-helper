@@ -7,7 +7,8 @@
 .wi-modes { gap:24px; border-bottom:1px solid var(--line); margin-bottom:18px }
 .wiki-import .wi-modes button,.wiki-import .wi-options button { background:none; box-shadow:none; border:none; border-radius:0; font-size:13px; padding:0; min-height:0; color:var(--muted) }
 .wiki-import .wi-modes button { padding:0 0 10px; border-bottom:2px solid transparent; margin-bottom:-1px }
-.wiki-import .wi-modes button[aria-pressed=true],.wiki-import .wi-modes button:hover,.wiki-import .wi-options button { color:var(--accent); border-color:currentColor }
+.wiki-import .wi-modes button:hover { color:var(--accent) }
+.wiki-import .wi-modes button[aria-pressed=true],.wiki-import .wi-options button { color:var(--accent); border-color:currentColor }
 .wi-search label { margin:0; flex:1; min-width:0; padding-left:13px; border:1px solid #cfcddb; border-radius:9px; color:var(--muted) }
 .wi-search label:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px #7054b91a }
 .wi-search input[type=search] { width:100%; min-width:0; border:none; outline:none; box-shadow:none; margin:0; height:44px; padding:0 10px 0 0; font-size:15px; background:none }

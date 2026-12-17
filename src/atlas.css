@@ -53,6 +53,7 @@
 .mast-tools { margin-left: auto; gap: 12px }
 .save-note { gap: 8px; color: var(--secondary); font-size: 12px; margin-right: 8px }
 .save-note::before { content: ''; width: 6px; height: 6px; background: #77dabe; border-radius: 50% }
+.save-note[data-error=true]::before { background: #f7b876 }
 .review-button { background: var(--lilac); color: var(--night); border: none; padding-block: 6px }
 .review-button:disabled { opacity: 1; background: #292738; color: #ccc6de }
 .review-button span { background: #13132330; border-radius: 5px; padding: 2px 7px }
@@ -123,11 +124,24 @@
 .filters select { width: 184px; padding: 0 12px }
 .filters select + select { width: 152px }
 .lookup { position: relative; flex: 1; min-width: 0 }
-.lookup svg { position: absolute; left: 15px; top: 13px; color: var(--secondary) }
-.lookup input { width: 100%; padding-left: 44px }
+.lookup > svg { position: absolute; left: 15px; top: 13px; color: var(--secondary) }
+.lookup input { width: 100%; padding-inline: 44px }
+.lookup input::-webkit-search-cancel-button { display: none }
+.lookup .clear-search {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--secondary);
+}
+.lookup .clear-search:hover { color: white; background: #ffffff0a }
+.lookup .clear-search:focus-visible { outline-offset: -4px }
 .layout-buttons { padding: 3px }
-.layout-buttons button { border: none; min-height: 36px; padding: 0 11px; color: var(--secondary); border-radius: 5px }
-.layout-buttons [aria-pressed=true] { color: var(--lilac); background: #38314f }
+.layout-buttons button { background: transparent; border: none; min-height: 36px; padding: 0 11px; color: var(--secondary); border-radius: 5px }
+.layout-buttons button:hover { color: white }
+.layout-buttons [aria-pressed=true] { color: #e1d5ff; background: #473b67 }
 .match-count { justify-content: space-between; font-size: 13px; color: var(--secondary); margin: 13px 0 }
 .match-count select { background: var(--night); color: inherit; padding: 5px; border: none; font-size: inherit }
 .entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px }
@@ -146,6 +160,7 @@
   overflow: hidden;
   border-radius: 13px;
 }
+.atlas .entry-open:focus-visible { outline: 2px solid var(--lilac); outline-offset: -3px }
 .atlas .entry-open:hover { border-color: #9280c5; background-color: #242435 }
 .entry .boss-portrait {
   height: clamp(166px, 13.5vw, 205px);
@@ -156,7 +171,29 @@
   grid-template-rows: 100%;
 }
 .entry .boss-portrait :is(img,.wiki-map-image) { padding: 10px; max-height: 100% }
-.entry .boss-sigil { color: var(--lilac); opacity: 1 }
+.entry .boss-sigil, .draft-name .boss-sigil {
+  color: hsl(var(--sigil-hue) 78% 82%);
+  background: radial-gradient(circle at 50% 28%, hsl(var(--sigil-hue) 36% 28%), hsl(var(--sigil-hue) 30% 16%));
+  border: 1px solid hsl(var(--sigil-hue) 36% 45% / .45);
+  opacity: 1;
+}
+.grid .boss-sigil {
+  position: relative;
+  width: clamp(58px, 6vw, 86px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.grid .boss-sigil::before, .grid .boss-sigil::after {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border: 1px solid currentColor;
+  opacity: .24;
+  transform: rotate(45deg);
+}
+.grid .boss-sigil::after { inset: 9%; border-radius: 50% }
+.grid .boss-sigil .icon { width: 48%; height: 48%; stroke-width: 1.25 }
 .coverage {
   position: absolute;
   left: 14px;
@@ -294,7 +331,7 @@
 .list .entry-open:hover { background: #242435 }
 .list .boss-portrait { width: 52px; height: 52px; background: #262738 }
 .list .boss-portrait :is(img,.wiki-map-image) { padding: 3px }
-.list .boss-sigil { width: 100%; height: 100% }
+.list .boss-sigil, .draft-name .boss-sigil { width: 100%; height: 100% }
 .list .entry-info strong { font-size: 16px }
 .list .entry-info span { font-size: 13px }
 .entry-open { scroll-margin-top: 150px }
@@ -312,7 +349,7 @@
   .filters { padding-top: 8px }
   .list .entry-info { display: flex; flex-direction: column-reverse; gap: 2px; padding-left: 0 }
   .list .coverage { padding-left: 0 }
-  .clear-filters { font-size: 11px }
+  .clear-filters { font-size: 12px; gap: 3px }
   .match-count { gap: 4px; font-size: 12px }
   .valley { padding-block: 20px }
 }
@@ -334,6 +371,7 @@
 }
 @media (max-width: 760px) {
   .lookup kbd { display: none }
+  .lookup input:placeholder-shown { padding-right: 8px }
   .authoring-view .masthead .small-editor-nav { display: flex }
   .filters input, .filters select { min-height: 42px }
 }

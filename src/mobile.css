@@ -4,7 +4,7 @@
 
 @media(max-width:760px) {
   .app-shell { --dock:calc(66px + env(safe-area-inset-bottom)); --gutter:16px }
-  .app-shell :is(input,textarea):not([type=checkbox],[type=radio],[type=range]) { font-size:16px }
+  .app-shell :is(input,textarea):not([type=checkbox],[type=radio],[type=range],.timer-face input) { font-size:16px }
   .library-view { padding-bottom:var(--dock) }
   .library-view .masthead { height:60px; padding:0 var(--gutter); flex-wrap:nowrap; position:static }
   .library-view .masthead nav {
@@ -30,6 +30,8 @@
   .catalog-controls { display:flex; flex-direction:column; gap:9px; margin-top:16px }
   .catalog-controls .filters { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:0; gap:8px }
   .catalog-controls .lookup { grid-column:1; min-width:0 }
+  .catalog-controls .lookup input { padding-left:34px }
+  .catalog-controls .lookup > svg { left:10px }
   .catalog-controls .phone-filter { display:flex; height:44px; gap:5px; padding:10px; font-size:13px; color:var(--paper); border-color:var(--edge); background:var(--panel) }
   .phone-filter[aria-expanded=true] { box-shadow:inset 0 0 0 1px var(--lilac); color:var(--lilac) }
   .catalog-controls select.mobile-coverage { order:1; margin:0; height:44px; font-size:14px }
@@ -37,7 +39,7 @@
   .catalog-controls .filters select:first-of-type { grid-column:1/-1 }
   .catalog-controls .layout-buttons button { flex:1; height:38px }
   .catalog-controls[data-expanded=false] .filters>:is(select,.layout-buttons) { display:none }
-  .catalog .match-count { margin:5px 0 8px; flex-wrap:wrap }
+  .catalog .match-count { margin:5px 0 8px; flex-wrap:wrap; justify-content:flex-start }
   .catalog .match-count select,.catalog .match-count button { min-height:38px }
   .catalog .entry-open { scroll-margin-block:15px calc(var(--dock) + 12px) }
   .catalog .tool-menu>button { width:42px; min-height:44px }
@@ -189,9 +191,14 @@
 @media(max-width:760px){
   .match-count .phone-label { display:inline; color:var(--lilac) }
   .catalog .match-count select { margin-left:auto }
+  .app-shell .modal .close { min-width:40px; min-height:40px }
+  .wiki-import .wi-modes button { min-height:44px }
+  .app-shell .tool-panel button { min-height:44px }
   .authoring-view .authoring-footer>div:last-child:has(button:only-child) { justify-content:flex-end }
   .authoring-view .authoring-footer>div:last-child button:only-child { width:100% }
   .authoring-view .authoring-footer button { white-space:normal }
+  .authoring-footer .coverage-hint + button:disabled { display:none }
+  .authoring-footer .coverage-hint { flex:1; text-align:center; padding:10px 0 }
   .authoring-view .editor-tools .phone-more { gap:3px }
   .authoring-view .edit-session-footer:has(.text-button) > div:last-child:has(button:nth-child(3)) { flex:1; flex-wrap:nowrap }
   .authoring-view .edit-session-footer button { white-space:normal }

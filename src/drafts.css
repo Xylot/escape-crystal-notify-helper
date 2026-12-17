@@ -37,10 +37,8 @@
 @media(max-width:650px){
   .draft-row { grid-template-columns:minmax(0,1fr) auto; gap:12px 4px }
   .draft-desk .coverage-tabs { gap:14px; flex-wrap:wrap; padding-block:8px; row-gap:0 }
-  .draft-desk .coverage-tabs button { height:38px; font-size:12px; gap:2px }
+  .draft-desk .coverage-tabs button { height:44px; font-size:12px; gap:2px }
   .draft-desk .filters { padding-top:16px }
-  .draft-desk .filters .lookup { flex:1; min-width:140px }
-  .draft-desk .filters select { width:142px; flex:none; font-size:13px }
   .draft-name .boss-portrait { width:54px; height:60px }
   .draft-name .boss-portrait :is(img,.wiki-map-image) { max-height:54px }
   .draft-name strong { font-size:16px }
@@ -54,10 +52,16 @@
 @media(max-width:650px){
   .draft-desk .coverage-tabs { display:grid; grid-template-columns:1fr 1fr; gap:3px 12px }
   .draft-desk .coverage-tabs button { justify-content:space-between; padding:0 6px; font-size:13px }
-  .draft-desk .filters { display:flex }
-  .draft-desk .filters select { flex:1; min-width:124px }
+  .draft-desk .filters { display:grid; grid-template-columns:minmax(0,1fr) 146px }
+  .draft-desk .filters .lookup { grid-column:auto }
+  .draft-steps button,.draft-actions button { min-height:44px }
+  .draft-desk .filters select { width:100%; font-size:13px }
   .draft-desk .filters input { padding-left:36px }
-  .draft-desk .lookup svg { left:10px }
+  .draft-desk .lookup > svg { left:10px }
   .draft-desk .lookup kbd { display:none }
   .draft-desk .valley { background-image:linear-gradient(90deg,#0b0c18e6,#0b0c1860),url('/images/valley.webp') }
+}
+@media(max-width:420px){
+  .draft-desk .filters { grid-template-columns:100% }
+  .draft-desk .filters select { height:44px; padding-inline:10px; font-size:14px }
 }

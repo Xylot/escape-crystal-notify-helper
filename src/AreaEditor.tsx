@@ -34,6 +34,9 @@ export default function AreaEditor(p:Props) {
   const fresh=draft.editFlow==='fresh';
   const sharedBy=!boss.entry&&boss.supportedBy?.length?boss.supportedBy:null;
   const readOnly=!!sharedBy;
+  const saveMessage=readOnly?'Open the covering area to make changes.'
+    :p.storageError?'Saving paused. Download your work before leaving.'
+    :p.saved?'Your changes are saved in this browser.':'Changes save as you edit.';
   const index=steps.indexOf(step);
   const go=(next:GuidedStep)=>{setSources(false);if(next==='review'&&!p.saved&&!readOnly)p.update({});p.setStep(next);};
   return <section className={`authoring ${coverageOnly(draft)?'dungeon-authoring':''}`} aria-label="Area editor" data-step={step}>
@@ -42,7 +45,7 @@ export default function AreaEditor(p:Props) {
       sources={sources} toggleSources={()=>{stage.current?.scrollTo({top:0});setSources(v=>!v)}}
       steps={steps} active={step} complete={steps.filter(id=>stepDone(id,draft))}
       onGo={id=>{if(id!=='overview')go(id);}}
-      status={readOnly?'Covered elsewhere':p.saved?(p.storageError?'Draft in memory only':'Draft saved locally'):fresh?'New setup':'New encounter'}/>
+      storageError={p.storageError} status={readOnly?'Covered elsewhere':p.saved?(p.storageError?'Draft in memory only':'Draft saved locally'):fresh?'New setup':'New encounter'}/>
     {fresh&&<p className="fresh-edit-note">Review will compare your new setup with the existing plugin settings.</p>}
     <div className="authoring-stage" ref={stage} key={step}>
       {sharedBy&&<div className="authoring-readonly"><Icon name="shield"/><div><strong>Another area already covers this.</strong><p>Open that area to change its coverage.</p>{sharedBy.map(s=>{const target=p.bosses.find(b=>b.id===s.id);return target&&<button key={s.id} onClick={()=>p.onSelect(target)}>Open {s.name} <Icon name="arrow" size={14}/></button>;})}</div></div>}
@@ -56,10 +59,11 @@ export default function AreaEditor(p:Props) {
       {step==='entrance'&&<fieldset disabled={readOnly} className="authoring-fields"><EntranceStep boss={boss} draft={draft} update={p.update} onError={p.onError} onLoad={p.onLoad} loading={!!p.busy} context={p.context} onContext={p.onContext} onImage={p.onImage} onDone={()=>go('review')} onSkip={()=>{p.update({entrance:null});go('review');}}/></fieldset>}
       {step==='review'&&<AreaReview draft={draft} snapshot={p.snapshot} areas={p.areas} saved={p.saved} readOnly={readOnly} update={p.update} onEdit={section=>go(steps.includes(section)?section:'coverage')} onExport={p.onExport} onCreatePR={p.onCreatePR} entranceImage={p.context?.entranceImage}/>}
     </div>
-    {step!=='details'&&<footer className="authoring-footer"><div><span className="dot mint-dot"/><span>{p.saved?'Your changes are saved in this browser.':'Changes save as you edit.'}</span></div><div>
+    {step!=='details'&&<footer className="authoring-footer"><div>{!readOnly&&!p.storageError&&<span className="dot mint-dot"/>}<span>{saveMessage}</span></div><div>
       {index>0&&<button onClick={()=>go(steps[index-1])}>← {steps[index-1]==='details'?'Details':steps[index-1]==='coverage'?'Coverage':'Entrance'}</button>}
-      {step==='coverage'&&<button className="primary" disabled={!draft.regions.length} onClick={()=>go(steps[index+1])}>{steps[index+1]==='entrance'?'Continue to the entrance':'Review & export'} <Icon name="arrow" size={16}/></button>}
-      {step==='review'&&<button onClick={p.onBack}>Back to {p.backLabel}</button>}
+      {step==='coverage'&&!readOnly&&!draft.regions.length&&<span role="status" className="coverage-hint">Select a region to continue</span>}
+      {step==='coverage'&&!readOnly&&<button className="primary" disabled={!draft.regions.length} onClick={()=>go(steps[index+1])}>{steps[index+1]==='entrance'?'Continue to the entrance':'Review & export'} <Icon name="arrow" size={16}/></button>}
+      {(step==='review'||readOnly)&&<button onClick={p.onBack}>Back to {p.backLabel}</button>}
     </div></footer>}
   </section>;
 }
