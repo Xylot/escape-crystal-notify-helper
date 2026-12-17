@@ -1,0 +1,63 @@
+.draft-desk { padding-bottom:120px }
+.draft-desk .valley button { max-width:100%; white-space:normal; text-align:left; overflow-wrap:anywhere }
+.draft-desk .coverage-tabs span { font-size:12px; opacity:.85; margin-left:3px }
+.draft-list { display:grid; gap:12px; margin:24px 0 }
+.draft-row { display:grid; grid-template-columns:minmax(240px,1.2fr) minmax(296px,1fr) minmax(137px,.5fr) auto; align-items:center; gap:20px; padding:20px 23px 20px 14px; background:var(--panel); border:1px solid var(--edge); border-radius:14px }
+.draft-row:focus-within { border-color:#8472ad }
+.draft-row small { font-weight:500; color:var(--secondary); font-size:12px; line-height:1.5 }
+.draft-row button,.draft-undo button { color:var(--paper); border:none; background:transparent; box-shadow:none }
+.draft-row .draft-name { display:flex; text-align:left; justify-content:flex-start; gap:16px; padding:4px; white-space:normal; min-width:0 }
+.draft-name strong { display:block; font-size:17px; margin:3px 0; line-height:1.35; overflow-wrap:anywhere }
+.draft-name .boss-portrait { width:74px; height:78px; flex:none; border-radius:10px; background:#121321; display:grid; place-items:center; overflow:hidden }
+.draft-name .boss-portrait :is(img,.wiki-map-image) { max-height:70px; max-width:100%; object-fit:contain }
+.draft-steps>small { display:block; margin-bottom:5px }
+.draft-steps>div,.draft-actions,.draft-undo,.draft-confirm,.draft-state small { display:flex; align-items:center; gap:6px }
+.draft-steps>div { margin-left:-6px; flex-wrap:wrap; gap:0 }
+.draft-steps button { font-weight:500; color:var(--secondary); font-size:12px; padding:7px 6px; min-height:34px; gap:5px }
+.draft-steps i { width:11px; height:11px; border:1px solid #83829b; border-radius:100% }
+.draft-steps [data-marked=true] { color:#86dac2 }
+.draft-row .draft-state { display:grid; justify-items:start; text-align:left; padding:8px; gap:5px; color:#e8c085; font-size:13px }
+.draft-state[data-status=Ready] { color:#86dac2 }
+.draft-state[data-status="In progress"] { color:var(--lilac) }
+.draft-actions { justify-content:flex-end }
+.draft-actions .draft-resume { background:#342d4e; color:#d9cbff; font-size:13px; padding:11px 14px; min-width:118px }
+.draft-actions .tool-menu>button { padding:6px; color:var(--secondary); letter-spacing:2px }
+.draft-confirm,.draft-problem,.draft-undo { grid-column:1/-1; flex-wrap:wrap; padding:12px 15px; border-radius:8px; background:#292536; font-size:13px; overflow-wrap:anywhere }
+.draft-confirm button,.draft-undo button { color:var(--lilac) }
+.draft-confirm button:first-child { margin-left:auto }
+.draft-confirm button:last-child { color:#ffacaf }
+.draft-problem { color:#f0c993 }
+.draft-undo { margin-top:14px }
+@media(max-width:1100px){
+  .draft-row { grid-template-columns:1fr auto; gap:10px 18px; padding:16px }
+  .draft-state { grid-column:2; grid-row:1 }
+  .draft-actions { grid-column:2; grid-row:2 }
+  .draft-steps { padding-left:6px }
+}
+@media(max-width:650px){
+  .draft-row { grid-template-columns:minmax(0,1fr) auto; gap:12px 4px }
+  .draft-desk .coverage-tabs { gap:14px; flex-wrap:wrap; padding-block:8px; row-gap:0 }
+  .draft-desk .coverage-tabs button { height:38px; font-size:12px; gap:2px }
+  .draft-desk .filters { padding-top:16px }
+  .draft-desk .filters .lookup { flex:1; min-width:140px }
+  .draft-desk .filters select { width:142px; flex:none; font-size:13px }
+  .draft-name .boss-portrait { width:54px; height:60px }
+  .draft-name .boss-portrait :is(img,.wiki-map-image) { max-height:54px }
+  .draft-name strong { font-size:16px }
+  .draft-name,.draft-steps { grid-column:1/-1 }
+  .draft-steps { border-block:1px solid var(--edge); padding-block:10px }
+  .draft-state,.draft-actions { grid-column:auto; grid-row:3 }
+  .draft-actions .draft-resume { min-width:0; padding:10px }
+  .draft-row .draft-state { padding:4px; white-space:normal }
+}
+.draft-desk .coverage-tabs { display:flex }
+@media(max-width:650px){
+  .draft-desk .coverage-tabs { display:grid; grid-template-columns:1fr 1fr; gap:3px 12px }
+  .draft-desk .coverage-tabs button { justify-content:space-between; padding:0 6px; font-size:13px }
+  .draft-desk .filters { display:flex }
+  .draft-desk .filters select { flex:1; min-width:124px }
+  .draft-desk .filters input { padding-left:36px }
+  .draft-desk .lookup svg { left:10px }
+  .draft-desk .lookup kbd { display:none }
+  .draft-desk .valley { background-image:linear-gradient(90deg,#0b0c18e6,#0b0c1860),url('/images/valley.webp') }
+}

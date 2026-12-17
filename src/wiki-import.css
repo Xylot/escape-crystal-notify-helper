@@ -1,0 +1,48 @@
+.modal.wiki-import { width:650px; padding:30px 34px 22px; color:var(--ink); overscroll-behavior:contain }
+.wiki-import .close { top:20px; right:22px }
+.wiki-import h2 { margin:9px 0 20px; outline:none }
+.wi-kicker,.wi-search,.wi-search label,.wi-options,.wi-options label,.wi-meta,.wi-meta a,.wiki-import footer,.wi-modes,.wi-result span:last-child,.wiki-import [role=status] { display:flex; align-items:center; gap:9px }
+.wi-kicker,.wi-list h3 { text-transform:uppercase; letter-spacing:.11em; font:700 11px/1.5 var(--sans, sans-serif); color:var(--accent) }
+.wi-kicker span { color:#aaa5b8 }
+.wi-modes { gap:24px; border-bottom:1px solid var(--line); margin-bottom:18px }
+.wiki-import .wi-modes button,.wiki-import .wi-options button { background:none; box-shadow:none; border:none; border-radius:0; font-size:13px; padding:0; min-height:0; color:var(--muted) }
+.wiki-import .wi-modes button { padding:0 0 10px; border-bottom:2px solid transparent; margin-bottom:-1px }
+.wiki-import .wi-modes button[aria-pressed=true],.wiki-import .wi-modes button:hover,.wiki-import .wi-options button { color:var(--accent); border-color:currentColor }
+.wi-search label { margin:0; flex:1; min-width:0; padding-left:13px; border:1px solid #cfcddb; border-radius:9px; color:var(--muted) }
+.wi-search label:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px #7054b91a }
+.wi-search input[type=search] { width:100%; min-width:0; border:none; outline:none; box-shadow:none; margin:0; height:44px; padding:0 10px 0 0; font-size:15px; background:none }
+.wi-search button { min-height:46px }
+.wi-options,.wi-meta,.wiki-import footer,.wiki-import [role=status] { justify-content:space-between; flex-wrap:wrap; color:var(--muted); font-size:13px }
+.wi-options { margin:13px 0 18px }
+.wi-options label,.wi-source { margin:0; font-size:13px; font-weight:600 }
+.wi-options select { width:auto; padding:5px 9px; font-size:13px; margin:0; min-height:32px }
+.wiki-import .wi-source textarea { display:block; margin:8px 0 16px; font-size:13px }
+.wi-list { max-height:min(355px,42dvh); overflow:auto; overscroll-behavior:contain; margin:0 -10px; padding:0 10px; overflow-wrap:anywhere }
+.wi-list h3 { padding:12px 0 7px; color:var(--muted); margin:0; border-top:1px solid var(--line) }
+.wiki-import .wi-result,.wi-location { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:13px; width:100%; border:none; box-shadow:none; background:transparent; padding:10px 8px; text-align:left; white-space:normal; color:var(--ink); line-height:1.45; font-size:14px; font-weight:500; border-radius:8px }
+.wiki-import .wi-result:hover,.wi-result:focus-visible { background:#f4f1fc; outline-offset:-2px }
+.wi-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:10px; background:#f0ecfb; color:var(--accent) }
+.wi-list small { display:block; font-size:12px; color:var(--muted); font-weight:500 }
+.wi-result span:last-child,.wi-meta a { color:var(--accent); font-size:12px; font-weight:700; gap:5px }
+.wi-meta { margin:-6px 0 18px }
+.wi-location>small { text-transform:capitalize }
+.wi-location>svg { color:var(--accent) }
+.wi-list p { margin:10px 0; line-height:1.6 }
+.wiki-import [role=alert],.wiki-import [role=status],.wi-info,.wi-list .wi-warning { background:#f4f1fc; padding:12px 14px; margin:12px 0; font-size:13px; line-height:1.55; border-radius:8px; overflow-wrap:anywhere }
+.wiki-import [role=alert],.wi-list .wi-warning { background:#fff4e4; color:#834910 }
+.wiki-import footer { border-top:1px solid var(--line); padding-top:17px; margin-top:18px }
+@media(max-width:560px){
+  .modal.wiki-import { padding:22px 18px 16px; max-height:95dvh }
+  .wiki-import .close { top:12px; right:10px }
+  .wiki-import h2 { font-size:27px }
+  .wi-search { align-items:stretch; flex-direction:column }
+  .wi-search input[type=search] { font-size:16px }
+  .wi-options { gap:10px }
+  .wiki-import .wi-result { padding:9px 0; gap:8px }
+  .wiki-import footer button,.wiki-import .wi-options button { font-size:12px; padding-inline:6px }
+  .wi-list { max-height:38dvh }
+}
+@media(min-height:730px){
+  .wiki-backdrop:has([data-finding=true]) { align-items:flex-start; padding-top:max(5dvh,calc(50dvh - 310px)) }
+  .wiki-import[data-finding=true] { max-height:min(90dvh,calc(50dvh + 280px)) }
+}

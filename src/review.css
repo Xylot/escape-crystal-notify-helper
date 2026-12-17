@@ -1,0 +1,168 @@
+/* The same comparison is used for a draft, a selection and a prepared PR. */
+.changes-panel {
+  --before-bg: #fff2ef;
+  --after-bg: #eaf8f2;
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+  container-type: inline-size;
+}
+.comparison-bar, .comparison-mode, .comparison-group header, .queue-controls, .queue-buttons,
+.queue-selection, .draft-heading, .prepared-heading, .pr-tabs {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.comparison-bar, .queue-controls, .queue-selection, .prepared-heading { justify-content:space-between; flex-wrap:wrap }
+.comparison-mode { background:#e9e8f2; border-radius:9px; padding:3px; gap:2px }
+.comparison-mode button {
+  background:transparent; border:0; padding:7px 12px; min-height:32px;
+  font-size:13px; border-radius:6px; color:#505065;
+}
+.comparison-mode [aria-pressed=true] { background:white; color:#563797; box-shadow:0 1px 4px #19152a18 }
+.comparison-group {
+  overflow:hidden; min-width:0; border-radius:12px; background:#fff;
+  border:1px solid var(--line);
+}
+.comparison-group header { padding:10px 16px; min-height:53px; color:var(--accent) }
+.comparison-group h4 { font-size:16px; margin:0; color:var(--ink) }
+.comparison-group header button,.queue-controls>button,.draft-heading>button:not(.draft-toggle),.back-queue {
+  background:transparent; color:var(--accent); border:0; padding:6px; min-height:32px; font-size:13px;
+}
+.comparison-group header button { margin-left:auto }
+.comparison-group table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; line-height:1.5 }
+.comparison-group th, .comparison-group td {
+  padding:11px 16px; border-top:1px solid #e5e5ef; vertical-align:top;
+  font-weight:500; overflow-wrap:anywhere;
+}
+.comparison-group th { color:#595971; width:28%; font-size:13px; font-weight:600 }
+.comparison-group thead th { padding-block:7px; background:#f5f5fb; font-size:12px }
+.comparison-group thead th:not(:first-child) { width:auto }
+.different .value-before { background:var(--before-bg); color:#843929 }
+.different .value-after { background:var(--after-bg); color:#135942 }
+.comparison-group mark { background:#fccfc6; color:inherit; font-weight:700; border-radius:3px }
+.value-after mark { background:#b2ebd1 }
+.absent { color:var(--muted); font-style:italic }
+.expanded-values summary { cursor:pointer; font-size:13px; font-weight:700 }
+.no-difference { margin:0; background:white; padding:18px; border-radius:10px }
+.review-workspace .review-content { gap:16px }
+.review-workspace .changes-panel { margin:4px 0 12px }
+.review-workspace .work-heading h2 { font: 28px var(--title) }
+.review-workspace .work-heading p { color:var(--muted); font-size:14px }
+.authoring-view .export-card { border-top:3px solid var(--accent); overflow-wrap:anywhere }
+.encounter-edit .export-card { position:sticky; top:138px; align-self:start; max-height:calc(100dvh - 220px); overflow:auto }
+.authoring-view .review-content .review-code { margin:8px 0; background:white; padding:14px; border-radius:10px; min-width:0 }
+.review-code summary { cursor:pointer }
+.review-workspace .review-content > * { min-width:0 }
+.modal.review-modal {
+  display:flex; flex-direction:column; width:min(980px,96vw); max-width:100%;
+  max-height:92dvh; padding:0; overflow:hidden; background:#fff;
+}
+.queue-header, .queue-footer { padding:20px 26px; flex:none }
+.queue-header { border-bottom:1px solid var(--line) }
+.queue-header h2 { margin:0 36px 4px 0; font-size:30px }
+.queue-header p { margin:4px 0 14px; color:var(--muted); font-size:14px }
+.queue-header .close { top:16px; right:18px }
+.queue-body { background:#f3f3fa; padding:18px 24px; overflow:auto; overscroll-behavior:contain; min-height:0 }
+.draft-comparison { background:white; border:1px solid var(--line); border-radius:12px }
+.draft-comparison + .draft-comparison { margin-top:12px }
+.draft-comparison[data-included=true] { border-color:#b7a4e5 }
+.draft-heading { padding:14px 16px }
+.draft-heading input { width:18px; height:18px; cursor:pointer }
+.draft-toggle { flex:1; text-align:left; justify-content:flex-start; min-width:0; border:0; padding:4px; overflow-wrap:anywhere }
+.draft-toggle span { min-width:0 }
+.draft-toggle strong { font-size:16px }
+.draft-toggle small { margin-top:4px; font-size:12px; color:var(--muted); font-weight:500 }
+.draft-toggle[aria-expanded=true] svg { transform:rotate(90deg) }
+.draft-heading .delete-draft.delete-draft { color:#954937 }
+.draft-comparison .changes-panel { padding:14px 16px 18px; border-top:1px solid var(--line) }
+.draft-comparison .export-issue { margin:0 14px 12px }
+.queue-footer { border-top:1px solid var(--line); padding-block:14px 18px; max-height:38dvh; overflow:auto }
+.queue-selection { justify-content:flex-start; font-size:14px }
+.queue-selection span, .patch-base { color:var(--muted); font-size:13px }
+.queue-buttons { flex-wrap:wrap; justify-content:flex-end; margin-top:10px }
+.queue-buttons button { font-size:13px }
+.queue-footer .export-issue { margin:8px 0; font-size:13px; padding:8px }
+.pr-diff { min-width:0; overflow-wrap:anywhere }
+.pr-diff p { font-size:13px; color:var(--muted) }
+.pr-diff pre { font:12px/1.6 var(--mono); overflow:auto; border-radius:8px; border:1px solid var(--line); max-width:100% }
+.pr-composer .pr-target { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:14px; margin-bottom:10px; font-size:14px; overflow-wrap:anywhere }
+.pr-tabs { flex-wrap:wrap; border-bottom:1px solid var(--line); margin-bottom:18px; gap:16px; position:sticky; background:white; top:-32px; z-index:1 }
+.pr-tabs button { border:0; border-radius:0; padding:8px 3px; min-height:46px; color:var(--muted) }
+.pr-tabs [aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); color:var(--accent) }
+.prepared-heading h3,.local-pr-summary h4 { margin:0; font-size:20px; overflow-wrap:anywhere }
+.prepared-heading span { font-size:12px; background:var(--selected); color:var(--accent); padding:5px 9px; border-radius:6px }
+.prepared-changes code { display:block; color:var(--muted); margin:4px 0 12px; overflow-wrap:anywhere }
+.prepared-changes section + section:not(.comparison-group), .local-pr-summary > section { margin-top:22px; padding-top:18px; border-top:1px solid var(--line) }
+.local-pr-summary h4 { margin-bottom:12px }
+.pr-composer .pr-actions .pr-title-link { flex-basis:100%; justify-content:flex-start; min-height:26px; text-align:left; color:var(--accent); font-size:13px; border:0; padding:0; overflow-wrap:anywhere }
+.description-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg); padding:14px }
+@container (max-width: 540px) {
+  .comparison-group table, .comparison-group tbody { display:block }
+  .comparison-group thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .comparison-group tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .comparison-group th { width:auto; grid-column:1/-1; padding:9px 12px; color:var(--ink) }
+  .comparison-group td { padding:8px 12px; font-size:13px }
+  .comparison-group td:only-of-type { grid-column:1/-1 }
+  .comparison-group td::before { content:attr(data-label); display:block; font-weight:700; font-size:11px; margin-bottom:4px }
+  .comparison-group header { padding:8px 12px }
+  .comparison-mode button { padding:5px 8px; font-size:12px }
+}
+@media(max-width:900px) {
+  .encounter-edit .export-card { position:static; max-height:none; width:100% }
+  .review-workspace .work-heading { flex-wrap:wrap }
+}
+@media(max-width:680px) {
+  .modal.review-modal { max-height:95dvh }
+  .queue-header,.queue-footer,.queue-body { padding:12px }
+  .queue-header h2 { font-size:24px }
+  .queue-header p { margin-bottom:8px; font-size:12px }
+  .queue-controls { gap:4px }
+  .queue-controls button { font-size:12px; padding-inline:6px }
+  .draft-heading { padding:10px; gap:6px; display:grid; grid-template-columns:auto 1fr auto }
+  .draft-toggle { grid-column:2/-1 }
+  .draft-toggle strong { font-size:14px }
+  .draft-heading .review-readiness { grid-column:1/2; justify-self:start; max-width:105px; white-space:normal; font-size:11px }
+  .draft-comparison .changes-panel { padding:10px }
+  .queue-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .queue-buttons button { padding:6px; font-size:12px }
+  .queue-buttons button:last-child:nth-child(odd) { grid-column:1/-1 }
+  .pr-tabs { gap:8px; top:-20px }
+  .pr-tabs button { font-size:12px; min-height:38px }
+  .pr-composer>.pr-actions { max-height:35dvh; overflow:auto }
+  .pr-composer>.pr-actions button { font-size:12px; padding:6px 10px }
+}
+.pr-composer .preview-controls, .preview-controls .pr-account {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.preview-controls .pr-account { margin:0 auto 0 0; font-size:13px }
+.preview-controls button { font-size:13px; min-height:34px; padding:6px 10px }
+.pr-composer .preview-controls .pr-connect { margin:8px 0 }
+.pr-composer #pr-title { margin:6px 0; font-size:28px }
+.pr-composer #pr-title + p { margin-bottom:12px }
+.pr-composer .pr-target { margin:12px 0 0; padding:10px 14px }
+.pr-composer .pr-tabs { margin-bottom:14px }
+.pr-composer .pr-actions { padding-top:10px; padding-bottom:14px; gap:8px }
+.pr-composer .pr-actions .pr-progress { padding:6px 10px }
+.pr-composer .pr-actions .pr-success { max-height:35dvh; overflow:auto }
+.review-content .review-code .authoring-fields { margin-top:12px }
+@media(max-width:680px){
+  .pr-composer #pr-title { font-size:24px }
+  .pr-composer .pr-target { font-size:12px; padding:8px }
+  .pr-composer .preview-controls, .preview-controls .pr-account { gap:4px; font-size:12px }
+  .preview-controls .pr-account button { padding:4px; border:0; color:var(--accent) }
+  .preview-controls button { padding:5px; font-size:12px }
+  .pr-composer .pr-tabs { gap:3px; justify-content:space-between; top:-20px }
+  .pr-composer .pr-actions { position:static; max-height:none; margin:16px 0 0; padding:12px 0 0; box-shadow:none }
+  .pr-composer .pr-actions .pr-title-link { flex-basis:100% }
+  .prepared-heading h3 { font-size:17px }
+  .queue-header .close { top:8px; right:10px }
+}
+.export-feedback { color:var(--ink); font-size:13px; margin:6px 0; overflow-wrap:anywhere }
+.id-changes { font-weight:600; margin-bottom:4px }
+@media(max-height:600px) {
+  .modal.review-modal { overflow:auto }
+  .review-modal .queue-body,.review-modal .queue-footer { overflow:visible; max-height:none }
+  .pr-composer>.pr-actions { position:static; max-height:none }
+}

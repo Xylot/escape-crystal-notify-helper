@@ -16,7 +16,7 @@ export default function EntranceModelReferences({ids,objectType,selection}:{ids:
   return <section className="review-model-references" aria-label="Entrance model variants">
     <h4>Model images & variants</h4>
     {loading&&<p role="status" className="muted">Finding available model images…</p>}
-    {error?<p role="status" className="warning">{error} <button onClick={()=>setRetry(n=>n+1)}>Retry images</button></p>:!loading&&!images.length&&<p className="muted">No model images are available for this selection. <button onClick={()=>setRetry(n=>n+1)}>Retry images</button></p>}
+    {error?<p role="status" className="warning">Couldn’t load model images. You can still review the selected IDs. <button onClick={()=>setRetry(n=>n+1)}>Retry images</button></p>:!loading&&!images.length&&<p className="muted">No model images are available for this selection. <button onClick={()=>setRetry(n=>n+1)}>Retry images</button></p>}
     <div className="entrance-portraits">{images.map(id=><MoidThumbnail key={id} id={id} compact/>)}</div>
     {!!images.length&&<p className="muted">Available first orientations, including related variants. Detection IDs are unchanged. <a href="https://chisel.weirdgloop.org/moid/index.html" target="_blank" rel="noreferrer">MOID / Weird Gloop ↗</a></p>}
   </section>;

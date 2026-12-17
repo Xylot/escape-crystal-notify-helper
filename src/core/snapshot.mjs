@@ -30,7 +30,7 @@ export function mergeSnapshots(published, saved) {
   const savedPlugin = saved.version === SNAPSHOT_VERSION && saved.baseCommit && areaSource(saved);
   const plugin = savedPlugin && timestamp(pluginFetchedAt(saved)) > timestamp(pluginFetchedAt(published)) ? saved : published;
   const wiki = saved.catalog && timestamp(wikiFetchedAt(saved)) > timestamp(wikiFetchedAt(published)) ? saved : published;
-  return {...published, version: SNAPSHOT_VERSION, format: FORMAT, baseCommit: plugin.baseCommit, sources: plugin.sources, pluginFetchedAt: pluginFetchedAt(plugin),
-    candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, locations: wiki.locations ?? published.locations ?? [], wikiFetchedAt: wikiFetchedAt(wiki),
+  return {...published, version: SNAPSHOT_VERSION, format: FORMAT, baseCommit: plugin.baseCommit, sources: plugin.sources, warnings: plugin.warnings ?? [], pluginFetchedAt: pluginFetchedAt(plugin),
+    wikiIncomplete: wiki.wikiIncomplete ?? [], candidates: wiki.candidates, catalog: wiki.catalog, dungeons: wiki.dungeons ?? published.dungeons, locations: wiki.locations ?? published.locations ?? [], wikiFetchedAt: wikiFetchedAt(wiki),
     wikiMapVersion: newestMapVersion(published.wikiMapVersion, saved.wikiMapVersion)};
 }

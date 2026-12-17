@@ -1,0 +1,348 @@
+/* Shared navigation and encounter catalog */
+.app-shell {
+  --sidebar-width: 0px;
+  --night: #10111a;
+  --panel: #1a1b28;
+  --edge: #333445;
+  --paper: #f5f3ff;
+  --secondary: #b6b6ca;
+  --lilac: #bba2ff;
+  --gutter: max(5vw, (100vw - 1360px)/2);
+  --title: Marcellus, Georgia, serif;
+}
+.library-view { background: var(--night); min-height: 100dvh }
+.library-view .workspace { margin: 0; min-height: 0 }
+.masthead, .atlas {
+  color-scheme: dark;
+  color: var(--paper);
+  --ink: var(--paper);
+  --surface: var(--panel);
+  --line: var(--edge);
+  --muted: var(--secondary);
+  --accent: var(--lilac);
+}
+.masthead, .wordmark, .masthead nav, .mast-tools, .save-note, .totals, .totals span,
+.filters, .layout-buttons, .match-count, .coverage, .atlas footer a {
+  display: flex;
+  align-items: center;
+}
+.masthead {
+  padding: 0 var(--gutter);
+  height: 72px;
+  flex: none;
+  background: var(--night);
+  border-bottom: 1px solid var(--edge);
+  gap: clamp(26px, 5vw, 86px);
+  position: relative;
+  z-index: 1100;
+}
+.authoring-view .masthead { height: 60px; padding-inline: 24px }
+.wordmark { gap: 11px; color: var(--paper); font: 23px var(--title); white-space: nowrap }
+.wordmark svg { width: 24px; height: 39px }
+.masthead nav { gap: 26px; height: 100% }
+.masthead nav button {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--secondary);
+}
+.masthead nav [aria-pressed=true] { box-shadow: inset 0 -2px var(--lilac); color: var(--lilac) }
+.masthead nav button:hover, .wordmark:hover { color: white }
+.mast-tools { margin-left: auto; gap: 12px }
+.save-note { gap: 8px; color: var(--secondary); font-size: 12px; margin-right: 8px }
+.save-note::before { content: ''; width: 6px; height: 6px; background: #77dabe; border-radius: 50% }
+.review-button { background: var(--lilac); color: var(--night); border: none; padding-block: 6px }
+.review-button:disabled { opacity: 1; background: #292738; color: #ccc6de }
+.review-button span { background: #13132330; border-radius: 5px; padding: 2px 7px }
+.tool-menu { position: relative }
+.tool-menu > button { padding: 0; width: 40px; color: var(--secondary) }
+.tool-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #232435;
+  border: 1px solid #42445a;
+  border-radius: 10px;
+  box-shadow: 0 12px 36px #0007;
+  padding: 6px;
+  width: max-content;
+  font-size: 14px;
+}
+.tool-panel :is(button,a) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+}
+.tool-panel :is(strong,small) { display: block; margin: 8px 12px }
+.tool-panel small { color: var(--secondary) }
+.tool-panel a:hover { color: white }
+.tool-menu button:hover, .tool-panel a:hover, .atlas button:hover { background-color: #303044 }
+.valley {
+  padding: clamp(24px, 2.4vw, 42px) var(--gutter);
+  background: linear-gradient(90deg, #0b0c18 0%, #0b0c18d9 23%, transparent 62%),
+    url('/images/valley.webp') right 49% / max(76%, 800px) auto no-repeat, #0b0c18;
+  border-bottom: 1px solid var(--edge);
+}
+.valley h1 { font: 400 clamp(38px, 3.4vw, 54px)/1.12 var(--title); letter-spacing: -1.4px; margin: 0 }
+.totals, .valley p { gap: 20px; margin: 12px 0 20px; color: #d0cfe1; font-size: 14px }
+.totals span { gap: 6px }
+.totals svg { color: var(--lilac); margin-right: 2px }
+.totals b { color: white }
+.valley button { background: var(--lilac); color: #171127; border: 0; font-weight: 700; padding: 12px 18px }
+.atlas .valley button:hover { background: #d1beff }
+.catalog, .atlas footer { margin-inline: var(--gutter) }
+.coverage-tabs { display: flex; gap: 30px; border-bottom: 1px solid var(--edge); overflow-x: auto }
+.coverage-tabs button {
+  flex-shrink: 0;
+  color: var(--secondary);
+  height: 62px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+.coverage-tabs button:hover { color: white; background: transparent }
+.coverage-tabs [aria-pressed=true] { color: var(--lilac); box-shadow: inset 0 -2px var(--lilac) }
+.coverage-tabs button:focus-visible { outline-offset: -3px }
+.filters { gap: 12px; padding-top: 24px }
+.filters select, .lookup input, .layout-buttons {
+  height: 44px;
+  background-color: var(--panel);
+  color: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.filters select { width: 184px; padding: 0 12px }
+.filters select + select { width: 152px }
+.lookup { position: relative; flex: 1; min-width: 0 }
+.lookup svg { position: absolute; left: 15px; top: 13px; color: var(--secondary) }
+.lookup input { width: 100%; padding-left: 44px }
+.layout-buttons { padding: 3px }
+.layout-buttons button { border: none; min-height: 36px; padding: 0 11px; color: var(--secondary); border-radius: 5px }
+.layout-buttons [aria-pressed=true] { color: var(--lilac); background: #38314f }
+.match-count { justify-content: space-between; font-size: 13px; color: var(--secondary); margin: 13px 0 }
+.match-count select { background: var(--night); color: inherit; padding: 5px; border: none; font-size: inherit }
+.entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px }
+.entry { position: relative; min-width: 0 }
+.entry-open {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.atlas .entry-open:hover { border-color: #9280c5; background-color: #242435 }
+.entry .boss-portrait {
+  height: clamp(166px, 13.5vw, 205px);
+  margin: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 85%, #35314a, #1c1d2c 80%);
+  padding-top: 22px;
+  grid-template-rows: 100%;
+}
+.entry .boss-portrait :is(img,.wiki-map-image) { padding: 10px; max-height: 100% }
+.entry .boss-sigil { color: var(--lilac); opacity: 1 }
+.coverage {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  color: #f1c48b;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: calc(100% - 70px);
+}
+.covered { color: #80dbbb }
+.saved { color: var(--lilac) }
+.aside { color: var(--secondary) }
+.entry-info { display: grid; gap: 5px; padding: 16px 40px 18px 18px; overflow-wrap: anywhere }
+.entry-info span { color: var(--secondary); font-size: 12px; font-weight: 500 }
+.entry-info strong { font-size: 18px; letter-spacing: -.35px }
+.entry-open > .icon { position: absolute; right: 17px; bottom: 21px; color: var(--lilac) }
+.entry .tool-menu { position: absolute; top: 4px; right: 4px }
+.entry .tool-menu > button { border: none; background: transparent }
+.entries.list { grid-template-columns: 100%; gap: 8px }
+.list .entry-open { flex-direction: row; align-items: center; padding: 8px 94px 8px 10px }
+.list .boss-portrait { height: 60px; width: 68px; padding: 0; border-radius: 7px }
+.list .entry-info { padding-block: 6px; flex: 1 }
+.list .coverage { position: static; order: 1; max-width: 30% }
+.list .entry-open > .icon { top: calc(50% - 9px) }
+.list .tool-menu { top: calc(50% - 20px); right: 42px }
+.no-results, .more-results { text-align: center; padding: 40px 10px; color: var(--secondary) }
+.no-results h3 { margin: 14px 0 0; color: white }
+.more-results span { display: block; margin-top: 12px; font-size: 13px }
+.all-results { margin-left: 8px }
+.atlas footer { padding: 26px 0; border-top: 1px solid var(--edge) }
+.atlas footer a { width: fit-content; color: var(--secondary); gap: 8px; font-size: 12px }
+@media (max-width: 1120px) {
+  .entries { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .save-note { display: none }
+  .masthead nav { gap: 16px }
+  .valley { background-size: 100% 100%, 850px auto }
+}
+@media (max-width: 920px) {
+  .app-shell { --gutter: 4vw }
+  .masthead { gap: 20px }
+  .masthead nav svg { display: none }
+  .wordmark { font-size: 20px }
+  .entries { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
+  .coverage-tabs { gap: 20px }
+  .filters { flex-wrap: wrap; gap: 8px }
+  .lookup { flex-basis: 100% }
+  .filters select, .filters select + select { flex: 1; width: 0 }
+  .valley { background-position: center, left 48%; background-size: 100% 100%, cover }
+}
+@media (max-width: 760px) {
+  .masthead { height: auto; padding-top: 12px; flex-wrap: wrap; gap: 6px }
+  .masthead nav { order: 3; width: 100%; height: 44px; gap: 24px }
+  .masthead nav svg { display: inline }
+  .mast-tools { gap: 6px }
+  .mast-tools .tool-panel { right: -96px }
+  .review-button { font-size: 12px; padding-inline: 8px }
+  .wordmark { font-size: 17px; gap: 6px }
+  .wordmark svg { width: 18px }
+  .authoring-view .masthead { padding: 0 12px }
+  .authoring-view .masthead nav { display: none }
+  .valley {
+    background-image: linear-gradient(90deg,#090a17cf,transparent),linear-gradient(0deg,#0b0c18ed,transparent),url('/images/valley.webp');
+    background-size: cover;
+    background-position: 76% center;
+    padding-block: 34px 24px;
+  }
+  .valley h1 { font-size: 36px }
+  .totals { gap: 12px; font-size: 12px; flex-wrap: wrap; margin: 12px 0 22px }
+  .totals svg { display: none }
+  .coverage-tabs button { font-size: 13px; height: 50px }
+  .filters { padding-top: 16px }
+  .filters select { font-size: 12px; padding-inline: 5px }
+  .layout-buttons button { padding: 0 8px }
+  .list .entry-open { padding-right: 48px; display: grid; grid-template-columns: 62px 1fr }
+  .list .boss-portrait { grid-row: span 2; width: 60px }
+  .list .entry-info { padding: 0 10px 4px }
+  .list .coverage { padding-left: 10px; max-width: none }
+  .list .tool-menu { right: 4px }
+  .entry-info strong { font-size: 16px }
+  .entry-open > .icon { display: none }
+  .entry-info { padding: 12px }
+  .entry .boss-portrait { min-width: 0 }
+  .grid .boss-portrait { height: 146px; padding-top: 32px }
+  .coverage { left: 10px; font-size: 11px; max-width: calc(100% - 46px) }
+}
+@media (max-width: 420px) {
+  .masthead nav { gap: 16px }
+  .masthead nav button { font-size: 13px }
+  .wordmark span { max-width: 70px; line-height: 1 }
+  .totals { gap: 8px }
+  .totals span { display: grid; gap: 2px; margin-right: 8px }
+  .totals b { font-size: 16px }
+  .valley h1 { font-size: 31px }
+  .grid .coverage { font-size: 10px; gap: 4px }
+  .grid .entry-info strong { font-size: 15px }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  button { transition: none }
+}
+
+/* Keep the editing canvas light and group the tools with the current encounter. */
+.authoring-view {
+  --bg: #f3f3fa;
+  --ink: #212238;
+  --line: #ddddeb;
+  --accent: #6544ad;
+  background: var(--bg);
+}
+.authoring-view .workspace { margin: 0 }
+.editor-identity h1, .modal h2 { font-family: var(--title); font-weight: 400; overflow-wrap: anywhere }
+.authoring-view .boss-portrait.compact { background: #212235; grid-template-rows: 100% }
+.authoring-view .boss-portrait.compact .boss-sigil { color: var(--lilac); width: 100%; height: 100% }
+.edit-record, .edit-review-card, .authoring-inspector { box-shadow: 0 3px 14px #2b214008 }
+.restart { font-size: 13px; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px }
+.restart summary { cursor: pointer; color: var(--accent); font-weight: 600 }
+.restart p { margin: 10px 0 0 }
+.edit-review-card { border-top: 3px solid var(--accent) }
+.app-shell .modal-backdrop { background: #09091bc2; backdrop-filter: blur(5px) }
+.app-shell .modal { box-shadow: 0 24px 80px #09091b40 }
+
+.catalog-controls { background: var(--night); padding-bottom: 10px; z-index: 10 }
+.filters { padding-top: 16px }
+.match-count { margin: 0 0 10px; gap: 12px; min-height: 34px }
+.match-count select { margin-left: auto }
+.clear-filters { background: transparent; border: 0; color: var(--lilac); padding: 4px; min-height: 32px; font-size: 13px }
+.mobile-coverage { display: none }
+.entries.list { gap: 0; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel) }
+.entries:empty { display: none }
+.list .entry:not(:first-child) { border-top: 1px solid var(--edge) }
+.list .entry-open { border: 0; border-radius: 0; background: transparent }
+.list .entry:first-child .entry-open { border-radius: 12px 12px 0 0 }
+.list .entry:last-child .entry-open { border-radius: 0 0 12px 12px }
+.list .entry-open:hover { background: #242435 }
+.list .boss-portrait { width: 52px; height: 52px; background: #262738 }
+.list .boss-portrait :is(img,.wiki-map-image) { padding: 3px }
+.list .boss-sigil { width: 100%; height: 100% }
+.list .entry-info strong { font-size: 16px }
+.list .entry-info span { font-size: 13px }
+.entry-open { scroll-margin-top: 150px }
+@media (min-width: 761px) {
+  .list .entry-info { display: grid; grid-template-columns: 55% 45%; align-items: center; gap: 16px }
+  .list .entry-info strong { order: -1 }
+  .list .coverage { width: 18%; font-size: 13px }
+}
+@media (min-height: 650px) and (min-width: 921px) {
+  .catalog-controls { position: sticky; top: 0 }
+}
+@media (max-width: 760px) {
+  .coverage-tabs { display: none }
+  .mobile-coverage { display: block; width: 100%; background: var(--panel); border-color: var(--edge); margin-top: 14px }
+  .filters { padding-top: 8px }
+  .list .entry-info { display: flex; flex-direction: column-reverse; gap: 2px; padding-left: 0 }
+  .list .coverage { padding-left: 0 }
+  .clear-filters { font-size: 11px }
+  .match-count { gap: 4px; font-size: 12px }
+  .valley { padding-block: 20px }
+}
+.masthead .small-editor-nav { display: none }
+.lookup kbd {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  border: 1px solid #515266;
+  color: var(--secondary);
+  padding: 2px 7px;
+  border-radius: 5px;
+  font: 13px/18px var(--mono);
+}
+@media (min-height: 650px) and (min-width: 921px) {
+  .library-view .masthead { position: sticky; top: 0 }
+  .catalog-controls { top: 72px }
+  .entry-open { scroll-margin-top: 220px }
+}
+@media (max-width: 760px) {
+  .lookup kbd { display: none }
+  .authoring-view .masthead .small-editor-nav { display: flex }
+  .filters input, .filters select { min-height: 42px }
+}
+@media (max-width: 360px) {
+  .wordmark span { display: none }
+  .masthead nav { justify-content: space-between; gap: 4px }
+}
+@media (max-width: 380px) {
+  .filters { display: grid; grid-template-columns: minmax(0,1fr) auto }
+  .lookup, .filters select:first-of-type { grid-column: 1/-1 }
+  .filters select, .filters select + select { width: 100% }
+}

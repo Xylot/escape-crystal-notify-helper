@@ -24,12 +24,13 @@ type Props={boss:Boss;draft:Draft;update:Edit;onError:(message:string)=>void;onL
 export const ENTRANCE_QUESTIONS=[
   {id:'layout',label:'Layout',title:'How do players reach the area?',lead:'This decides where the crystal warns on the way in.'},
   {id:'instance',label:'Instance',title:'Is the fight in a private instance?',lead:'Instanced fights only warn inside the instance, not in the same regions outside it.'},
-  {id:'where',label:'Way in',title:'Where is the way in?',lead:'Pick a suggestion, or mark it on the map.'},
-  {id:'object',label:'Entrance',title:'What do players use to get in?',lead:'Find the door, cave or NPC, then choose how it warns.'},
+  {id:'where',label:'Approach map',title:'Where is the way in?',lead:'Pick a suggestion, or mark it on the map.'},
+  {id:'object',label:'Object or NPC',title:'What do players use to get in?',lead:'Find the door, cave or NPC, then choose how it warns.'},
 ] as const;
 
 /** Suggested ways in: the wiki's entrance locations, entrance-like objects near the area, and transports into it. */
-function useChoices(boss:Boss,draft:Draft,arena:Location|undefined,onError:(message:string)=>void){
+function useChoices(boss:Boss,draft:Draft,arena:Location|undefined){
+  const [failed,setFailed]=useState(false),[attempt,retry]=useState(0);
   const locations=useMemo(()=>encounterLocations(boss).entrance as Location[],[boss]);
   const fallback=useMemo(()=>entranceArenaFallback(boss,draft,arena),[boss,draft.regions,draft.warnChunks,arena]);
   const [nearby,setNearby]=useState<Location[]>([]),[loading,setLoading]=useState(false),[objectData,setObjectData]=useState<unknown>(null);
@@ -38,13 +39,13 @@ function useChoices(boss:Boss,draft:Draft,arena:Location|undefined,onError:(mess
   const into=useMemo(()=>transports?entrancesInto(transports,{regions:draft.regions,data:objectData}) as Location[]:[],[transports,draft.regions,objectData]);
   const key=JSON.stringify([boss.id,draft.regions,draft.warnChunks,draft.entrance?.ids]);
   useEffect(()=>{
-    let active=true;setNearby([]);
+    let active=true;setNearby([]);setFailed(false);setLoading(false);
     if(!draft.regions.length)return;
     setLoading(true);
     loadRegionObjects().then(data=>{if(active)setObjectData(data);if(active)setNearby(entranceMapSuggestions(data,{name:boss.name,regions:draft.regions,chunks:draft.warnChunks??[],plane:arena?.plane??0,selectedIds:draft.entrance?.ids??[],arena}));})
-      .catch(error=>{if(active)onError(`Couldn’t load nearby entrances: ${error.message}`);}).finally(()=>{if(active)setLoading(false);});
+      .catch(()=>{if(active)setFailed(true);}).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
-  },[key]);
+  },[key,attempt]);
   const choices=useMemo(()=>{
     const result:EntranceMapChoice[]=[];
     for(const location of [...(locations.length?locations:fallback?[fallback.location as Location]:[]),...nearby,...into]){
@@ -55,7 +56,7 @@ function useChoices(boss:Boss,draft:Draft,arena:Location|undefined,onError:(mess
     }
     return uniqueEntranceMapChoices(result);
   },[locations,fallback,nearby,into]);
-  return {choices,loading};
+  return {choices,loading,failed,retry:()=>retry(n=>n+1)};
 }
 
 /** Once the entrance objects are chosen, where they lead. */
@@ -65,16 +66,20 @@ function ObjectDestinations({boss,draft}:{boss:Props['boss'];draft:Props['draft'
 
 export default function EntranceStep(p:Props) {
   const {draft,update}=p;
-  const progress=Math.min(ENTRANCE_QUESTIONS.length-1,Math.max(0,draft.entranceSetupProgress??0));
+  const reached=draft.entranceSetupProgress??0;
+  const [cursor,setCursor]=useState(reached);
+  const progress=Math.min(ENTRANCE_QUESTIONS.length-1,Math.max(0,cursor),reached);
   const question=ENTRANCE_QUESTIONS[progress];
   const layout=draftLayout(draft);
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[progress]);
   const [view,setView]=useState<'choices'|'map'>('choices');
-  const {choices,loading}=useChoices(p.boss,draft,p.context?.arena,p.onError);
-  const go=(index:number,change:Partial<Draft>={})=>update({...change,entranceSetupProgress:index});
-  const approach=()=>{const wiki=encounterLocations(p.boss).entrance[0];return wiki?[wiki.region]:[];};
-  function chooseLayout(next:EntranceLayout){go(1,{layoutChoice:next,entrance:withLayout(draft.entrance,next,next==='inside'?[]:approach().filter(r=>!draft.regions.includes(r)))});}
+  const {choices,loading,failed,retry}=useChoices(p.boss,draft,p.context?.arena);
+  function go(index:number,change?:Partial<Draft>){
+    setCursor(index);
+    if(change||index>reached)update({...change,entranceSetupProgress:Math.max(index,reached)});
+  }
+  function chooseLayout(next:EntranceLayout){setView('choices');go(1,{layoutChoice:next,entrance:withLayout(draft.entrance,next)});}
   function chooseMap(choice:EntranceMapChoice){
     update(approachChange(draft,{regions:choice.regions,chunks:choice.chunks}));
     p.onContext('entrance',{...choice.location,notificationChunks:choice.chunks});setView('map');
@@ -83,7 +88,7 @@ export default function EntranceStep(p:Props) {
     try{
       const location={...choice.location,notificationChunks:choice.chunks},change=suggestedEntranceChange(draft,location);
       const inside=layout!=='inside'&&!change.entrance?.regions.length;
-      update({...change,...(inside?{layoutChoice:'inside' as const}:{}),entranceSetupProgress:3});p.onContext('entrance',location);
+      setCursor(3);update({...change,...(inside?{layoutChoice:'inside' as const}:{}),entranceSetupProgress:3});p.onContext('entrance',location);
       if(inside)p.onError('These entrances stand in the area’s own regions, so the entrance is set up as inside the area. Choose another layout to mark a way in outside it.');
     }
     catch(error){p.onError((error as Error).message);}
@@ -94,10 +99,12 @@ export default function EntranceStep(p:Props) {
       <header className="setup-heading"><p>Question {progress+1} of {ENTRANCE_QUESTIONS.length}</p><h2 ref={heading} tabIndex={-1}>{question.title}</h2><p>{question.lead}</p></header>
       {question.id==='layout'&&<EntranceLayoutCards value={layout} onChoose={chooseLayout}/>}
       {question.id==='instance'&&<div className="setup-answers entrance-policy-answers">{[true,false].map(value=><button type="button" key={String(value)} aria-pressed={(draft.entranceSetupProgress??0)>1&&draft.onlyInInstance===value} className="setup-answer" onClick={()=>go(2,{onlyInInstance:value})}><strong>{value?'Yes, it’s instanced':'No, it’s shared'}</strong><small>{value?'Only warn inside the instance.':'Warn whenever a player is in the area’s regions.'}</small></button>)}</div>}
+      {question.id==='where'&&failed&&<p role="alert" className="export-issue">Nearby entrance suggestions couldn’t load. You can still choose a location on the map. <button type="button" onClick={retry}>Retry suggestions</button></p>}
+      {question.id==='where'&&loading&&!choices.length&&<p role="status">Checking the selected regions for entrances…</p>}
       {question.id==='where'&&(view==='choices'&&choices.length?<EntranceMapChoices draft={draft} choices={choices} loading={loading} onChoose={chooseMap} onManual={()=>setView('map')} onUse={useChoice} canUse quickReview={false}/>:<>
         <div className="entrance-flow-refresh">{choices.length>0&&<button type="button" onClick={()=>setView('choices')}>← Suggestions</button>}<button type="button" disabled={p.loading} onClick={p.onLoad}>{p.loading?'Loading locations…':'Refresh wiki locations'}</button></div>
         <EntranceMap boss={p.boss} draft={draft} update={update} onError={p.onError} onLoad={p.onLoad} loading={p.loading} context={p.context?.entrance} onContext={location=>p.onContext('entrance',location)}/>
-        <div className="setup-actions"><button type="button" onClick={()=>go(1)}>← Back</button><button type="button" className="primary" disabled={layout!=='inside'&&!draft.entrance?.regions.length} onClick={()=>go(3)}>Choose the entrance <Icon name="arrow" size={16}/></button></div>
+        <div className="setup-actions"><button type="button" onClick={()=>go(1)}>← Back</button><button type="button" className="primary" disabled={layout!=='inside'&&!draft.entrance?.regions.length} onClick={()=>go(3)}>Choose object or NPC <Icon name="arrow" size={16}/></button></div>
       </>)}
       {question.id==='object'&&<>
         <EntranceObjects boss={p.boss} draft={draft} update={update} onError={p.onError} imageSelection={p.context?.entranceImage} onImageSelect={p.onImage}/>

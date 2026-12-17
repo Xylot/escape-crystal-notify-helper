@@ -1,0 +1,84 @@
+.modal.pr-composer.submission { display:grid; grid-template-rows:auto minmax(0,1fr) auto; width:1080px; max-width:100%; height:min(810px,92dvh); max-height:94dvh; padding:0; overflow:hidden; color:var(--ink); font-size:14px }
+.submission p { line-height:1.55; color:var(--muted); font-size:14px; margin:8px 0 16px }
+.submission h3 { font:700 18px/1.4 var(--sans,sans-serif); margin:0 0 8px; overflow-wrap:anywhere }
+.submit-head { border-bottom:1px solid var(--line); padding:22px 30px 16px }
+.submission .close { position:absolute; top:16px; right:20px; float:none }
+.submit-head ol,.submit-head li,.submit-head li span,.submit-buttons,.submit-hint,.submit-footer,.submit-receipt a { display:flex; align-items:center; gap:9px }
+.submit-head ol { margin:0 36px 12px 0; padding:0; list-style:none; color:var(--muted); font-size:13px; font-weight:650 }
+.submit-head li+li:before { content:''; width:28px; height:1px; background:#d7d6e1 }
+.submit-head li span { width:23px; height:23px; justify-content:center; border-radius:50%; background:#eeeef4; font-size:11px }
+.submit-head li[aria-current] { color:var(--accent) }
+.submit-head li[aria-current] span { color:white; background:var(--accent) }
+.submit-head [data-done=true] span { background:#dff3ee; color:#18644f }
+.submission #pr-title { font-size:30px; margin:0 }
+.submit-body { display:grid; grid-template-columns:265px minmax(0,1fr); overflow:auto; overscroll-behavior:contain; background:linear-gradient(90deg,#f6f6fb 265px,white 265px) }
+.submit-summary { padding:22px 24px 28px; align-self:start; position:sticky; top:0; max-height:100%; overflow:auto; overflow-wrap:anywhere; display:grid; gap:18px }
+.submit-summary>div+div { border-top:1px solid #dedee9; padding-top:17px }
+.submit-summary span,.submit-target small,.submit-target code { display:block; font-size:12px; color:var(--muted); line-height:1.6 }
+.submit-summary strong { display:block; font-size:14px; color:var(--ink); line-height:1.5 }
+.submit-summary button { border:0; background:transparent; color:var(--accent); box-shadow:none; padding:0; font-size:13px; min-height:25px }
+.submit-summary h3 { font-size:15px }
+.submit-summary ul { list-style:none; padding:0; margin:0 }
+.submit-summary li { margin:10px 0 }
+.submit-main { min-width:0; padding:22px 30px 36px; overflow-wrap:anywhere }
+.submission .pr-tabs { position:sticky; top:0; padding-top:8px; margin:-15px 0 16px; gap:20px; justify-content:flex-start }
+.submit-main .prepared-heading { margin-top:16px }
+.submit-main .prepared-changes code { font-size:12px; color:var(--muted); display:block; margin:5px 0 12px }
+.submit-main .submit-retained,.submit-error { padding:12px 14px; border-radius:8px; color:#834910; background:#fff3df; font-size:13px; margin:0 0 22px }
+.submit-main .submit-connect,.submit-receipt { background:#f5f2ff; border-radius:12px; padding:22px; margin:0 0 22px }
+.submit-connect button { margin:0 8px 6px 0 }
+.submit-main .submit-receipt { background:#ebf8f4 }
+.submit-receipt a { width:fit-content; padding:11px 16px; border-radius:8px; margin:15px 0; text-decoration:none }
+.submit-receipt p:last-child { font-size:13px; margin-bottom:0 }
+.submit-main .description-preview summary { color:var(--accent); cursor:pointer; font-weight:650; margin-top:15px }
+.submit-main .description-preview pre { font:12px/1.6 var(--mono); max-height:none; border-radius:9px }
+.submit-main .description-preview input,.submit-main .description-preview textarea { padding:12px; line-height:1.5 }
+.submit-footer { border-top:1px solid var(--line); padding:17px 26px; gap:12px; flex-wrap:wrap; justify-content:space-between; overflow:auto; max-height:37dvh }
+.submit-hint { flex:1 1 215px; font-size:13px; color:var(--muted); line-height:1.5 }
+.submit-error { flex-basis:100%; overflow-wrap:anywhere; margin:0 }
+.submit-buttons { margin-left:auto; flex-wrap:wrap; justify-content:flex-end }
+.submit-buttons button { font-size:13px }
+@media(max-width:820px){
+  .submit-body { display:block; background:white }
+  .submit-summary { position:static; max-height:none; overflow:visible; background:#f6f6fb; padding:14px 19px; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .submit-summary>div+div { padding:0; border:none }
+  .submit-summary .submit-included,.submit-summary .submit-shots { grid-column:1/-1 }
+  .submit-summary ul { max-height:110px; overflow:auto }
+  .submit-summary li { margin:4px 0 }
+  .submit-summary li strong,.submit-summary li span,.submit-shots strong,.submit-shots span { display:inline; margin-right:7px }
+  .submit-summary h3 { margin-bottom:2px; font-size:14px }
+  .submit-main { padding:20px 18px 26px }
+  .submit-head { padding:16px 18px }
+  .submission .close { right:8px; top:9px }
+  .submission #pr-title { font-size:24px }
+  .submit-head ol { font-size:11px; gap:7px }
+  .submit-head li { gap:4px }
+  .submit-head li+li:before { display:none }
+  .submit-head li span { width:17px; height:17px; font-size:10px }
+  .submission .pr-tabs { gap:2px 12px }
+  .submission .pr-tabs button { font-size:12px; min-height:38px; padding-inline:0 }
+  .submit-footer { padding:12px 16px; gap:8px }
+  .submit-buttons { gap:6px }
+  .submit-hint,.submit-buttons button { font-size:12px }
+  .submit-buttons button { padding:8px 10px; white-space:normal }
+  .submit-main .submit-connect,.submit-receipt,.submit-main .pr-summary article { padding:15px }
+}
+@media(max-width:520px){
+  .modal.pr-composer.submission { height:96dvh; max-height:96dvh }
+  .submit-backdrop { padding:8px }
+  .submit-buttons { width:100%; display:flex; flex-wrap:wrap }
+  .submit-buttons button { flex:1 1 auto }
+  .submit-buttons button.primary { flex:2 1 min-content }
+}
+@media(max-width:385px){
+  .submit-head li span { display:none }
+  .submit-head ol { justify-content:space-between }
+}
+.submission #pr-title:focus { outline:none }
+.submit-main :is(input,textarea,summary,button) { scroll-margin-top:62px }
+.submit-main .submit-receipt[data-closed=true] { background:#f3f2f8 }
+.submit-files span { font-family:var(--mono) }
+@media(max-width:820px){
+  .submit-summary .submit-files { grid-column:1/-1 }
+  .submit-files strong,.submit-files span { display:inline; margin-right:7px }
+}

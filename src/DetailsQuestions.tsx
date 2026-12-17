@@ -88,22 +88,28 @@ const GUIDED=[
 
 /** The details step of the guided flow, one question at a time. */
 export default function DetailsQuestions({boss,draft,update,onContinue}:{boss:Boss;draft:Draft;update:Edit;onContinue:()=>void}) {
-  const question=Math.min(GUIDED.length-1,Math.max(0,draft.setupProgress??0));
+  // Revisiting an answer should not rewind the draft or add an undo entry.
+  const reached=draft.setupProgress??0;
+  const [cursor,setCursor]=useState(reached);
+  const question=Math.min(GUIDED.length-1,Math.max(0,cursor),reached);
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[question]);
-  const next=(change:Partial<Draft>={})=>update({...change,setupProgress:question+1});
+  function next(change:Partial<Draft>={}){
+    setCursor(question+1);
+    if(question>=reached||Object.keys(change).length)update({...change,setupProgress:Math.max(reached,question+1)});
+  }
   const current=GUIDED[question];
   return <div className="setup-flow">
-    <nav className="setup-track" aria-label="Details questions">{GUIDED.map((item,index)=><button key={item.id} type="button" aria-current={question===index?'step':undefined} disabled={index>(draft.setupProgress??0)} onClick={()=>update({setupProgress:index})} className={index<(draft.setupProgress??0)?'answered':''}><span>{index<(draft.setupProgress??0)?<Icon name="check" size={13}/>:index+1}</span>{item.label}</button>)}</nav>
+    <nav className="setup-track" aria-label="Details questions">{GUIDED.map((item,index)=><button key={item.id} type="button" aria-current={question===index?'step':undefined} disabled={index>(draft.setupProgress??0)} onClick={()=>setCursor(index)} className={index<(draft.setupProgress??0)?'answered':''}><span>{index<(draft.setupProgress??0)?<Icon name="check" size={13}/>:index+1}</span>{item.label}</button>)}</nav>
     <div className="setup-scene" key={question}>
       <header className="setup-heading"><p>Question {question+1} of {GUIDED.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2><p>{current.lead}</p></header>
       {current.id==='death'&&<><DeathChoice value={(draft.setupProgress??0)>0?draft.deathType:null} onChoose={value=>next({deathType:value as Draft['deathType']})}/><div className="setup-actions setup-choice-actions"><p>Choose an answer to continue</p></div></>}
       {current.id==='limit'&&<form className="setup-time" onSubmit={event=>{event.preventDefault();if(validCrystalLimit(draft.crystalLimit))next();}}>
         <CrystalLimit draft={draft} update={update}/>
-        <div className="setup-actions"><button type="button" onClick={()=>update({setupProgress:0})}>← Back</button><button className="primary" type="submit" disabled={!validCrystalLimit(draft.crystalLimit)}>Continue <Icon name="arrow" size={16}/></button></div>
+        <div className="setup-actions"><button type="button" onClick={()=>setCursor(0)}>← Back</button><button className="primary" type="submit" disabled={!validCrystalLimit(draft.crystalLimit)}>Continue <Icon name="arrow" size={16}/></button></div>
       </form>}
       {current.id==='icon'&&<><SidePanelIcon boss={boss} draft={draft} update={update}/>
-        <div className="setup-actions"><button type="button" onClick={()=>update({setupProgress:1})}>← Back</button><button type="button" className="primary" disabled={!draft.icon||!validIcon(draft.icon)} onClick={()=>{update({setupProgress:GUIDED.length});onContinue();}}>Confirm icon & continue <Icon name="arrow" size={16}/></button></div></>}
+        <div className="setup-actions"><button type="button" onClick={()=>setCursor(1)}>← Back</button><button type="button" className="primary" disabled={!draft.icon||!validIcon(draft.icon)} onClick={()=>{update({setupProgress:GUIDED.length});onContinue();}}>Confirm icon & continue <Icon name="arrow" size={16}/></button></div></>}
     </div>
   </div>;
 }

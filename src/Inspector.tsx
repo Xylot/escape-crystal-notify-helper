@@ -28,7 +28,7 @@ export function CoveragePanel({draft,update,showDeath=false,showName=false}:{dra
   const [manual,setManual]=useState(''),[error,setError]=useState('');
   const warn=draft.warnChunks?.length??0,exclude=draft.excludeChunks.length;
   return <div className="inspector-panel">
-    <div className="inspector-heading"><h2>Coverage</h2><p>Where being counts as being in this area.</p></div>
+    <div className="inspector-heading"><h2>Coverage</h2><p>Choose which tiles and floors trigger a warning.</p></div>
     {showName&&<section className="inspector-card"><label className="field">Name<input value={draft.name} maxLength={160} onChange={event=>update({name:event.target.value})}/></label>{!draft.baseRaw&&<p className="inspector-hint">Plugin ID <code>{entryId(draft)}</code></p>}</section>}
     <section className="inspector-card"><div className="inspector-card-title"><h3>Regions</h3><span>{draft.regions.length}</span></div>
       <div className="region-chips">{draft.regions.map(id=><button type="button" key={id} onClick={()=>update({regions:draft.regions.filter(n=>n!==id)})} aria-label={`Remove region ${id}`}>{id} ×</button>)}{!draft.regions.length&&<p className="muted">Click a region on the map to add it.</p>}</div>
@@ -37,7 +37,7 @@ export function CoveragePanel({draft,update,showDeath=false,showName=false}:{dra
     <section className="inspector-card chunk-summary"><div className="inspector-card-title"><h3>Chunks</h3></div>
       <p><span className="legend-swatch is-warn"/>{warn?`Warns only in ${warn} ${warn===1?'chunk':'chunks'}`:'Whole regions warn'}</p>
       <p><span className="legend-swatch is-exclude"/>{exclude?`Never warns in ${exclude} ${exclude===1?'chunk':'chunks'}`:'No chunks left out'}</p>
-      <p className="inspector-hint">Use the map’s brush to change chunks.</p>
+      <p className="inspector-hint">Each region contains 64 chunks of 8 × 8 tiles.</p>
     </section>
     <section className="inspector-card"><FloorRules draft={draft} update={update}/></section>
     <section className="inspector-card"><label className="switch-row"><input type="checkbox" checked={draft.onlyInInstance} onChange={event=>update({onlyInInstance:event.target.checked})}/><span><strong>Only inside an instance</strong><small>For fights in a private instance: the same regions outside it stay quiet.</small></span></label></section>

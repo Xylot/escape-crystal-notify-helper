@@ -1,0 +1,198 @@
+.masthead nav .phone-add,.masthead nav .phone-tools,.phone-filter,.phone-panels,.phone-label,.phone-export,
+.editor-tools .phone-more,.phone-shortcuts,.map-command .expand-map { display:none }
+.editor-name { display:contents }
+
+@media(max-width:760px) {
+  .app-shell { --dock:calc(66px + env(safe-area-inset-bottom)); --gutter:16px }
+  .app-shell :is(input,textarea):not([type=checkbox],[type=radio],[type=range]) { font-size:16px }
+  .library-view { padding-bottom:var(--dock) }
+  .library-view .masthead { height:60px; padding:0 var(--gutter); flex-wrap:nowrap; position:static }
+  .library-view .masthead nav {
+    position:fixed; inset:auto 0 0; z-index:1200; height:var(--dock); padding:4px 6px calc(4px + env(safe-area-inset-bottom));
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0;
+    background:#151520; border-top:1px solid #37384a; box-shadow:0 -6px 24px #09091835
+  }
+  .library-view .masthead nav button { display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:center; font-size:11px; position:relative; border-radius:10px; white-space:nowrap }
+  .library-view .masthead nav button svg { width:20px; height:20px }
+  .library-view .masthead nav button[aria-pressed=true] { background:#2b253f; box-shadow:none; color:#d0bdff }
+  .library-view .masthead nav .phone-add svg { background:var(--lilac); border-radius:8px; color:#1c1434; width:26px; height:26px; padding:3px; margin-top:-5px }
+  .phone-tools[data-attention=true]::after { content:''; width:7px; height:7px; background:#f7b876; border-radius:50%; position:absolute; top:7px; left:calc(50% + 10px) }
+  .library-view .masthead .workspace-trigger,.library-view .atlas:not(.draft-desk) .valley button { display:none }
+  .library-view .wordmark span { display:inline; max-width:none; font-size:17px; white-space:nowrap }
+  .library-view .notice,.library-view .busy { bottom:calc(var(--dock) + 8px) }
+  .library-view .review-button { min-height:42px }
+  .library-view .valley { padding-block:22px; background-image:linear-gradient(90deg,#0b0c18f2,#0b0c183d),url('/images/valley.webp'); background-position:center,75% 50% }
+  .library-view .valley h1 { font-size:clamp(28px,7vw,36px); letter-spacing:-.6px }
+  .library-view .totals { display:flex; flex-wrap:nowrap; margin:13px 0 0; gap:18px }
+  .library-view .totals span { display:grid; gap:2px; font-size:12px }
+  .library-view .totals b { font-size:16px }
+  .library-view .totals svg { display:none }
+  .catalog-controls { display:flex; flex-direction:column; gap:9px; margin-top:16px }
+  .catalog-controls .filters { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:0; gap:8px }
+  .catalog-controls .lookup { grid-column:1; min-width:0 }
+  .catalog-controls .phone-filter { display:flex; height:44px; gap:5px; padding:10px; font-size:13px; color:var(--paper); border-color:var(--edge); background:var(--panel) }
+  .phone-filter[aria-expanded=true] { box-shadow:inset 0 0 0 1px var(--lilac); color:var(--lilac) }
+  .catalog-controls select.mobile-coverage { order:1; margin:0; height:44px; font-size:14px }
+  .catalog-controls .filters select { width:100%; min-width:0; height:44px; font-size:14px }
+  .catalog-controls .filters select:first-of-type { grid-column:1/-1 }
+  .catalog-controls .layout-buttons button { flex:1; height:38px }
+  .catalog-controls[data-expanded=false] .filters>:is(select,.layout-buttons) { display:none }
+  .catalog .match-count { margin:5px 0 8px; flex-wrap:wrap }
+  .catalog .match-count select,.catalog .match-count button { min-height:38px }
+  .catalog .entry-open { scroll-margin-block:15px calc(var(--dock) + 12px) }
+  .catalog .tool-menu>button { width:42px; min-height:44px }
+  .atlas footer { padding-bottom:18px }
+
+  /* The editor owns its header and action bar on phones. */
+  .app-shell.authoring-view>.masthead { display:none }
+  .editor-tools .phone-more { display:flex; font-size:15px; color:var(--accent); letter-spacing:1px }
+  .workspace-tools .phone-shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:18px 0; padding-bottom:18px; border-bottom:1px solid var(--line) }
+  .phone-shortcuts button { min-height:44px; padding:7px; font-size:13px; gap:6px }
+  .workspace-tools footer[data-editor=true] button:nth-child(-n+2) { display:none }
+  .authoring-view .editor-name { display:block; min-width:0 }
+  .authoring-view .editor-identity { height:62px; gap:4px }
+  .editor-name h1 { font-size:18px; line-height:1.3 }
+  .editor-name .editor-status { display:flex; gap:5px; font-size:11px; margin-top:3px; line-height:1.25 }
+  .editor-status::before { flex:none }
+  .editor-return { width:38px; height:44px; padding:0; border:0; justify-content:flex-start }
+  .editor-tools { flex:none; gap:2px }
+  .editor-tools button,.editor-tools button:nth-child(-n+2) { width:40px; height:44px; border:0; padding:0; box-shadow:none }
+  .editor-tools button:nth-child(-n+2):disabled { display:none }
+
+  .authoring-view .editor-nav { gap:0 }
+  .authoring-view .editor-nav button { font-size:clamp(11px,3vw,13px); min-height:52px; padding:3px 0 7px }
+  .authoring-view .editor-nav button[aria-current] { background:#f3f0fb; border-radius:7px 7px 0 0 }
+  .authoring-view .authoring,.authoring-view .encounter-edit { --inset:10px; padding-inline:var(--inset); padding-top:0 }
+  .authoring-view .authoring-stage { padding:0; scrollbar-gutter:auto; scroll-padding-block:12px 72px }
+  .authoring-view .authoring-footer,.authoring-view .edit-session-footer { padding-bottom:calc(8px + env(safe-area-inset-bottom)); margin-top:0 }
+  .authoring-view .edit-session-footer { flex-wrap:nowrap; gap:6px }
+  .edit-session-footer .wide-label { display:none }
+  .edit-session-footer .phone-label { display:block }
+  .authoring-view .edit-session-footer button,.authoring-view .edit-session-footer .text-button { min-height:44px; font-size:13px; padding-inline:10px }
+  .authoring-view .edit-session-footer > div:last-child { gap:6px }
+  .authoring-view .edit-session-footer:has(.text-button) > div:last-child:has(button:nth-child(3)) button { font-size:12px; min-width:0; padding-inline:6px }
+  .authoring-view .edit-session-footer > div:last-child button.primary { min-width:100px }
+  .authoring-view .edit-session-footer .text-button { padding-inline:6px }
+  .authoring-view .authoring-footer>div:last-child { justify-content:space-between }
+  .authoring-view .authoring-footer button { font-size:13px; padding-inline:12px }
+  .authoring-view .edit-section-heading { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden; padding:0 }
+  .authoring-view .edit-details-form>.field { font-size:14px }
+  .authoring-view .edit-details-form input { min-height:44px }
+  .authoring-view .setup-track button { font-size:11px; line-height:1.2; min-height:45px; padding:5px 0; gap:4px }
+  .authoring-view .setup-track button>span { display:none }
+  .authoring-view .setup-track { margin:0 0 12px; gap:4px }
+  .authoring-view .setup-heading { margin:12px 0 16px }
+  .authoring-view .setup-heading h2 { font-size:23px; line-height:1.2 }
+  .authoring-view .setup-answers.death-answers { grid-template-columns:1fr; gap:10px; margin:12px 0 18px }
+  .authoring-view .death-answers .setup-answer { display:grid; grid-template-columns:24px 1fr; text-align:left; padding:15px 13px; gap:10px; align-items:center; justify-items:start; min-height:80px }
+  .authoring-view .setup-answer strong,.authoring-view .layout-card strong { font-size:15px }
+  .authoring-view .setup-answer small,.authoring-view .layout-card small { line-height:1.45; margin-top:4px }
+  .authoring-view .layout-cards { display:grid; grid-template-columns:1fr; gap:10px }
+  .authoring-view .layout-card { display:grid; grid-template-columns:33% 1fr; align-items:center; text-align:left; padding:10px; gap:11px; min-height:99px }
+  .authoring-view .layout-card>span { padding:0 }
+  .authoring-view .layout-card .layout-diagram { border:0; width:100%; height:auto }
+  .authoring-view .edit-entrance-tabs { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px }
+  .authoring-view .edit-entrance-tabs button { min-height:44px; font-size:12px; white-space:normal; padding:3px }
+  .phone-panels { display:flex; gap:4px; background:#eceaf5; padding:3px; border-radius:10px }
+  .phone-panels button { flex:1 1 auto; gap:5px; min-height:40px; font-size:13px; background:none; border:none; color:var(--muted); padding:6px }
+  .phone-panels button[aria-pressed=true] { background:white; color:var(--accent); box-shadow:0 1px 4px #241a4b1f }
+  :is(.edit-map-layout,.authoring-body):has(>.phone-panels[data-settings=false])>aside,
+  :is(.edit-map-layout,.authoring-body):has(>.phone-panels[data-settings=true])>:is(.location-pane,.authoring-map) { display:none }
+  .authoring-view .authoring-body:has(>.phone-panels),.authoring-view .edit-session .edit-map-layout:has(>.phone-panels) { gap:6px; grid-template-columns:minmax(0,1fr) }
+  .authoring-view .location-pane .missing-location { min-height:220px; padding:18px }
+}
+@media(max-width:760px),(max-height:520px){
+  .map-command .expand-map { display:flex; background:var(--selected); color:var(--accent) }
+  .authoring-view .location-pane:has(.selection-tools) { position:relative }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) {
+    position:fixed; inset:0; width:100%; height:100dvh; min-height:0; max-height:none; z-index:1400;
+    background:white; border-radius:0; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    display:flex; flex-direction:column; overflow:auto; overscroll-behavior:contain
+  }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .selection-map { height:auto; flex:1 0 240px; min-height:240px }
+  .location-pane:has(.expand-map[aria-pressed=true])>:not(.location-choice,.location-heading,.selection-tools,.selection-map) { display:none }
+  .authoring-view .location-pane .map-command { gap:0; padding:2px; max-width:calc(100% - 12px); align-items:center }
+  .authoring-view .map-command button { min-height:39px; padding:5px 7px; font-size:12px }
+  .authoring-view .location-pane .selection-map .leaflet-control-zoom a { width:39px; height:39px; line-height:39px }
+  .authoring-view .location-pane .selection-options button { flex-direction:row; min-height:44px; padding:4px; line-height:1.25 }
+  .authoring-view .location-pane .selection-options button .brush-swatch { display:none }
+  .authoring-view .selection-options b { font-size:11px }
+  .authoring-view .selection-history button,.authoring-view .location-heading button.refresh-map { min-height:40px; width:40px }
+  .authoring-view .location-pane .location-heading { padding-left:9px; padding-right:94px }
+  .authoring-view .location-pane .location-icon,.authoring-view .location-heading .refresh-map span { display:none }
+  .authoring-view .location-pane .selection-history { top:6px; right:6px }
+  .authoring-view .location-pane .location-choice :is(button,select) { min-height:42px; font-size:13px }
+  .authoring-view .location-pane .selection-hint { font-size:12px }
+  .authoring-view .location-pane .plane-control { margin-left:auto }
+  .authoring-view .location-pane .selection-map { min-height:305px; height:38dvh }
+  .authoring-view .location-pane .selection-tools { padding:6px }
+  .authoring-view .location-pane .location-choice { padding:6px 8px; gap:5px }
+}
+@media(max-width:365px){
+  .library-view .wordmark span { font-size:15px }
+  .library-view .review-button { padding-inline:6px; gap:4px; font-size:11px }
+  .library-view .totals { gap:10px }
+  .editor-tools button,.editor-tools button:nth-child(-n+2) { width:36px }
+  .authoring-view .edit-session-footer button,.authoring-view .authoring-footer button { font-size:12px; padding:7px }
+  .authoring-view .map-command button { font-size:11px; padding-inline:4px }
+}
+@media(max-height:520px) and (orientation:landscape){
+  .authoring-view .editor-identity { height:44px }
+  .authoring-view .editor-nav button { flex-direction:row; min-height:40px; padding-block:4px }
+  .authoring-view .editor-name .editor-status { display:none }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) { display:grid; grid-template-columns:230px minmax(0,1fr); grid-template-rows:auto auto 1fr }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .selection-map { grid-column:2; grid-row:1/4; min-height:100dvh }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .location-heading { padding-right:6px }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .selection-history { position:static }
+}
+@media(max-width:760px){
+  .editor-tools button:nth-child(n+3) { display:flex; flex-direction:column; gap:3px; width:46px; font-size:15px; line-height:18px; padding:0 }
+  .editor-tools button:nth-child(n+3) span { display:block; font-size:10px; letter-spacing:0; line-height:12px }
+  .editor-name .editor-status { overflow:hidden; text-overflow:ellipsis }
+  .authoring-view .editor-name h1 { font-size:18px }
+  .authoring-view .location-pane .selection-map:not(:has(.expand-map[aria-pressed=true])) { min-height:275px; height:clamp(275px,37dvh,425px) }
+  .authoring-view .phone-export { display:inline-flex; color:var(--accent); font-size:13px; min-height:42px }
+  .authoring-view .export-card { scroll-margin-top:12px }
+  .export-card .phone-label { display:inline }
+  .export-card .wide-label { display:none }
+  .authoring-view .edit-entrance-tabs button { line-height:1.25 }
+  .authoring-view .setup-flow { margin-block:0 }
+  .authoring-view .edit-navigation-dialog { max-width:calc(100% - 24px); padding:20px }
+  .authoring-view .edit-navigation-dialog h2 { font-size:25px }
+  .authoring-view .edit-navigation-dialog>div { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  .authoring-view .edit-navigation-dialog button { padding:9px 5px; font-size:13px }
+  .edit-navigation-dialog .primary { grid-column:1/-1 }
+}
+@media(max-width:760px),(max-height:520px){
+  .setup-scene:has(.expand-map[aria-pressed=true]) { animation:none; transform:none }
+  .authoring-view .location-pane .selection-map .map { height:100%; flex:1 1 auto }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .map { max-height:none }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=true]) .map-command { max-width:calc(100% - 10px) }
+  .authoring-view:has(.expand-map[aria-pressed=true])>.notice { position:fixed; bottom:0; z-index:1500 }
+}
+@media(min-width:600px) and (max-height:520px) and (orientation:landscape){
+  .authoring-view>.masthead { display:none }
+  .authoring-view .editor-tools .phone-more { display:flex }
+  .workspace-tools .phone-shortcuts { display:flex; flex-wrap:wrap; margin:10px 0; gap:5px }
+  .workspace-tools footer[data-editor=true] button:nth-child(-n+2) { display:none }
+  .authoring-view .editor-bar { margin-bottom:5px }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=false]) { display:grid; grid-template-columns:235px minmax(0,1fr); grid-template-rows:auto auto 1fr; align-items:start }
+  .authoring-view .location-pane:has(.expand-map[aria-pressed=false]) .selection-map { grid-column:2; grid-row:1/4; min-height:100%; width:100% }
+  .authoring-view .location-pane:has(.expand-map) .location-heading { padding-right:5px; gap:2px }
+  .authoring-view .location-pane:has(.expand-map) .selection-history { position:static }
+  .authoring-view .location-pane:has(.expand-map) .location-choice>label:first-child { flex-basis:100% }
+  .authoring-view .location-pane:has(.expand-map) .pane-caption { grid-column:1/-1 }
+  .authoring-view .location-pane:has(.expand-map) .selection-options { flex-basis:100%; gap:2px }
+  .authoring-view .location-pane:has(.expand-map) .selection-options button { flex:1; min-width:0; font-size:11px; flex-wrap:wrap; padding:3px }
+  .authoring-view .location-pane:has(.expand-map) .map-zoom { display:none }
+}
+@media(max-width:760px){
+  .match-count .phone-label { display:inline; color:var(--lilac) }
+  .catalog .match-count select { margin-left:auto }
+  .authoring-view .authoring-footer>div:last-child:has(button:only-child) { justify-content:flex-end }
+  .authoring-view .authoring-footer>div:last-child button:only-child { width:100% }
+  .authoring-view .authoring-footer button { white-space:normal }
+  .authoring-view .editor-tools .phone-more { gap:3px }
+  .authoring-view .edit-session-footer:has(.text-button) > div:last-child:has(button:nth-child(3)) { flex:1; flex-wrap:nowrap }
+  .authoring-view .edit-session-footer button { white-space:normal }
+}
